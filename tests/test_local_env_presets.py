@@ -90,7 +90,10 @@ class TestEnvDevGenerated:
         proj = _create(tmp_path)
         dev_compose = (proj / "docker-compose.local.yml").read_text()
         assert 'DJANGO_SETTINGS_MODULE: config.settings.dev' in dev_compose
-        assert 'env_file: ".env.local"' in dev_compose
+        # The env file comes from the base service (STAPEL_ENV_FILE), which
+        # .env.local names: an override here would be merged, not replace.
+        assert "env_file" not in dev_compose
+        assert "STAPEL_ENV_FILE=.env.local" in (proj / ".env.local").read_text()
         assert "./svc-app:/app" in dev_compose
 
     def test_dev_compose_with_env_dev_is_valid_docker_compose_config(self, tmp_path):

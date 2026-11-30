@@ -1114,7 +1114,8 @@ class TestCdnAutoWiring:
         proj = _create(tmp_path, "app", "monolith", modules=["core", "profiles"])
         dockerfile = (proj / "svc-app" / "Dockerfile").read_text()
         # pip mode (no submodules): the vendored-core COPY is dropped, nothing else
-        expected = DOCKERFILE.replace("{{DIR}}", "svc-app")
+        # No recordings/video selected: no media packages either.
+        expected = DOCKERFILE.replace("{{DIR}}", "svc-app").replace("{{MEDIA_APT}}", "")
         assert _VENDORED_CORE_COPY in expected
         assert dockerfile.replace(
             "# Stapel libraries, stapel_core included, install from PyPI\n"

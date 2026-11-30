@@ -90,6 +90,9 @@ ENV_LOCAL_STANDALONE = ENV_LOCAL_BANNER + """\
 # real env instead.
 STAPEL_LOCAL_ENV=1
 
+# The env file the containers read (svc-*.yml env_file). Names this file.
+STAPEL_ENV_FILE=.env.local
+
 DJANGO_ENV=local
 DEBUG=true
 
@@ -171,6 +174,9 @@ ENV_LOCAL_STUDIO = ENV_LOCAL_BANNER + """\
 # carrying this flag. Do not remove it "to make deploy work": generate a
 # real env instead.
 STAPEL_LOCAL_ENV=1
+
+# The env file the containers read (svc-*.yml env_file). Names this file.
+STAPEL_ENV_FILE=.env.local
 
 DJANGO_ENV=local
 DEBUG=true

@@ -68,6 +68,11 @@ REACT_COMPOSITE_PAGES: dict[str, dict] = {
         # gallery field and published from by the composer.
         "props": {"cdn": ("attachments", "attachmentPicker")},
     },
+    "recordings.list": {
+        "page": "RecordingsPage",
+        # The uploader's (and the list's) workspace: the selection's current one.
+        "props": {"workspaces": ("workspaceId",)},
+    },
     "listings.compose": {
         "page": "ListingComposePage",
         # `geo` used to live in an `unwired` table instead, because there was

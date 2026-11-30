@@ -307,15 +307,23 @@ class TestNewlyMirroredPairs:
             auth_wired=True, want_landing=False, app_route_present=True,
         )
         for component in ("WalletPanel", "Calendar", "AvailabilityPane",
-                          "FormsListPane", "RecordingsList", "WorkspacesPage",
-                          "MembersManager"):
+                          "FormsListPane", "WorkspacesPage", "MembersManager"):
             assert f"<{component} " in src or f"<{component} />" in src, component
+        # The recordings list is a container page: the uploader needs the
+        # workspace selection, so with workspaces selected the list is mounted
+        # inside RecordingsPage.
+        with_pairs = F.render_routes_tsx(
+            F.build_nav_route_plan(pairs),
+            auth_wired=True, want_landing=False, app_route_present=True,
+            pairs=tuple(keys),
+        )
+        assert "<RecordingsPage />" in with_pairs
         # `workspaces.invite` REQUIRES `token`, off its own public
         # `/invite/:token` route — so it mounts through the wrapper the mount
         # table has always named, which the monolith now honours. Bare, it did
         # not typecheck.
         assert "<InviteAcceptPageRoute />" in src
-        assert "NavPlaceholder" not in src
+        assert "NavPlaceholder" not in with_pairs
 
 
 # ── audience, in the member container ────────────────────────────────────────

@@ -39,7 +39,7 @@ if __name__ == "__main__":
 DOCKERFILE = """\
 FROM python:3.12-slim
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client{{MEDIA_APT}} && rm -rf /var/lib/apt/lists/*
 COPY {{DIR}}/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 # The bootstrap step runner (require/optional/bootstrap_done) — bootstrap.sh
@@ -112,7 +112,7 @@ WORKDIR /app
 # libvips42t64 + the libheif codec plugins: the decoders behind
 # STAPEL_CDN["ALLOWED_IMAGE_EXTENSIONS"]. No compiler and no headers here —
 # pyvips arrives precompiled from vips-builder above via --find-links.
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d{{MEDIA_APT}} && rm -rf /var/lib/apt/lists/*
 COPY --from=vips-builder /wheels /wheels
 COPY {{DIR}}/requirements.txt .
 RUN pip install --no-cache-dir --find-links=/wheels -r requirements.txt && rm -rf /wheels
@@ -896,7 +896,10 @@ class Test{{MODULE_CAP}}Models:
 SERVICE_YML = """\
 services:
   {{DIR}}:
-    env_file: ".env"
+    # The env file the CONTAINER reads is the one compose interpolates with:
+    # `--env-file X` sets interpolation only, so X names itself here.
+    # deploy/deploy.sh exports STAPEL_ENV_FILE; .env.local declares itself.
+    env_file: "${STAPEL_ENV_FILE:?set STAPEL_ENV_FILE to the env file passed as --env-file}"
     image: ${IMAGE_TAG_{{SLUG_UPPER}}}
     restart: unless-stopped
     build:
@@ -937,7 +940,7 @@ services:
   # Uncomment when FUNCTION_TRANSPORT=nats: serves this service's comm
   # Functions over NATS request-reply (see manage.py serve_functions).
   # {{DIR}}-functions:
-  #   env_file: ".env"
+  #   env_file: "${STAPEL_ENV_FILE:?}"
   #   image: ${IMAGE_TAG_{{SLUG_UPPER}}}
   #   command: sh -c "python manage.py serve_functions"
   #   restart: unless-stopped

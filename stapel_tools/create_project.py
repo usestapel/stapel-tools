@@ -150,8 +150,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Workspaces & multi-tenancy",
         "default": False,
-        "pin": "0.38.1",
-        "ahead_of_pypi": False,  # PyPI 0.38.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.40.0",
+        "ahead_of_pypi": False,  # PyPI 0.39.0 @ 2026-11-29 (pip index versions): provision_space
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -299,8 +299,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Chat & messaging (direct/group/support)",
         "default": False,
-        "pin": "0.12.1",
-        "ahead_of_pypi": False,  # PyPI 0.12.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.13.0",
+        "ahead_of_pypi": False,  # PyPI 0.13.0 @ 2026-11-29 (pip index versions)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -401,10 +401,12 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Recording lifecycle, normalization & transcription",
         "default": False,
-        "pin": "0.44.1",
-        "ahead_of_pypi": False,  # PyPI 0.44.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.46.0",
+        "ahead_of_pypi": False,  # PyPI 0.46.0 @ 2026-11-29 (pip index versions): OWNERSHIP
         "http": True,
         "url_prefix": "recordings/",
+        # Workspaces optional: without it the generated settings declare
+        # STAPEL_RECORDINGS["OWNERSHIP"] = "user" (inject_recordings_ownership).
         "requires": [],
     },
     "reviews": {
@@ -2519,13 +2521,22 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
     from ._auth_model import render_base_posture
     from ._auth_model import resolve as resolve_auth_model
     from ._module_config import inject_unbilled_workspaces
-    from ._wiring import asgi_py, render_wiring, seed_commands
+    from ._wiring import asgi_py, render_wiring, scopes_py, seed_commands
 
     module_config = inject_unbilled_workspaces(module_config, feature_modules)
     if auth_comp is None and "auth" in feature_modules:
         auth_comp = resolve_auth_model(None, auth_selected=True)
     if "auth" not in feature_modules:
         auth_comp = None
+    from ._module_config import inject_instance_workspace, inject_recordings_ownership
+    from ._wiring import instance_workspace_selected
+
+    module_config = inject_instance_workspace(module_config, feature_modules, auth_comp)
+    module_config = inject_recordings_ownership(module_config, feature_modules)
+    seed_cmds = seed_commands(feature_modules) + (
+        ['python manage.py provision_space --owner "$DJANGO_SUPERUSER_USERNAME"']
+        if instance_workspace_selected(feature_modules, auth_comp) else []
+    )
     posture_block = render_base_posture(
         auth_comp,
         stage_expr=(
@@ -2551,9 +2562,9 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
         "IDENTITY_ROLE": "token ISSUER" if is_token_issuer else "token CONSUMER",
         # Reference-data seeds (the language catalogue, currencies) a monolith's
         # bootstrap.sh runs; here they follow `migrate` in the README and `make run`.
-        "SEED_README": "".join(f"{cmd}\n" for cmd in seed_commands(feature_modules)),
-        "SEED_MAKE": "".join(f"{cmd.replace('python ', '$(PYTHON) ', 1)} && "
-                             for cmd in seed_commands(feature_modules)),
+        "SEED_README": "".join(f"{cmd}\n" for cmd in seed_cmds),
+        "SEED_MAKE": "".join(f"{cmd.replace('python ', '$(PYTHON) ', 1).replace('$D', '$$D')} && "
+                             for cmd in seed_cmds),
     }
 
     def r(s):
@@ -2604,6 +2615,9 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
     asgi = asgi_py(feature_modules, settings_module="config.settings")
     if asgi is not None:
         _write(project_dir / "config" / "asgi.py", asgi)
+    scopes = scopes_py(feature_modules)
+    if scopes is not None:
+        _write(project_dir / "config" / "scopes.py", scopes)
     _write(project_dir / "config" / "wsgi.py",
            "import os\n\n"
            "from django.core.wsgi import get_wsgi_application\n\n"

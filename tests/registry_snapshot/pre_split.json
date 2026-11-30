@@ -3309,7 +3309,7 @@
       ],
       [
        "version",
-       "0.11.2"
+       "0.12.0"
       ],
       [
        "provider",
@@ -6576,7 +6576,12 @@
    [
     "recordings.list",
     {
-     "__dict__": []
+     "__dict__": [
+      [
+       "composite",
+       "recordings.list"
+      ]
+     ]
     }
    ],
    [
@@ -6894,6 +6899,38 @@
        "optional",
        {
         "__dict__": []
+       }
+      ]
+     ]
+    }
+   ],
+   [
+    "recordings.list",
+    {
+     "__dict__": [
+      [
+       "page",
+       "RecordingsPage"
+      ],
+      [
+       "pairs",
+       {
+        "__dict__": []
+       }
+      ],
+      [
+       "optional",
+       {
+        "__dict__": [
+         [
+          "workspaces",
+          {
+           "__tuple__": [
+            "workspaceId"
+           ]
+          }
+         ]
+        ]
        }
       ]
      ]

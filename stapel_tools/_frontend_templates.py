@@ -3288,9 +3288,66 @@ def render_feed_home_page_tsx(pairs: tuple = ()) -> str:
     ])
 
 
+def render_recordings_page_tsx(pairs: tuple = ()) -> str:
+    """``src/pages/RecordingsPage.tsx`` — the recordings list with its uploader.
+
+    `RecordingsList` leaves creation to its host (`renderCreateAction`, drawn
+    only in the empty state) and opening a row to its host (`onOpen`). With
+    `@stapel/workspaces-react` selected the uploader files the recording under
+    the active workspace from its selection; without it the backend runs
+    `OWNERSHIP="user"` and the uploader names no workspace. No pair may import
+    another, so the container joins them. The uploader sits above the list so
+    a second recording is as reachable as the first."""
+    with_workspaces = "workspaces" in pairs
+    imports = [
+        'import type { ReactElement } from "react";',
+        'import { useNavigate } from "react-router";',
+        'import { RecordingUploader, RecordingsList } from "@stapel/recordings-react/default";',
+    ]
+    body = ["  const navigate = useNavigate();"]
+    uploader = ["      <RecordingUploader"]
+    if with_workspaces:
+        imports.append('import { useOptionalWorkspaceSelection } from "@stapel/workspaces-react";')
+        body += [
+            "  const selection = useOptionalWorkspaceSelection();",
+            "  const workspaceId = selection?.current?.id;",
+        ]
+        uploader.append("        {...(workspaceId !== undefined ? { workspaceId } : {})}")
+    uploader += ["        onFinalized={(recording) => navigate(recording.id)}", "      />"]
+    scope = (
+        " * A new recording is filed under the active workspace from",
+        " * `@stapel/workspaces-react`'s selection (the instance default until the",
+        " * person picks another).",
+    ) if with_workspaces else (
+        " * No workspaces: recordings belong to their owner",
+        " * (STAPEL_RECORDINGS[\"OWNERSHIP\"] = \"user\"), so the uploader names none.",
+    )
+    return "\n".join([
+        "/**",
+        " * GENERATED — recordings, with upload.",
+        " *",
+        *scope,
+        " */",
+        *imports,
+        "",
+        "export function RecordingsPage(): ReactElement {",
+        *body,
+        "  return (",
+        "    <>",
+        *uploader,
+        "      {/* The uploader above IS the create action; the empty state keeps its hint. */}",
+        "      <RecordingsList onOpen={(recording) => navigate(recording.id)} renderCreateAction={false} />",
+        "    </>",
+        "  );",
+        "}",
+        "",
+    ])
+
+
 COMPOSITE_RENDERERS = {
     "feed.home": render_feed_home_page_tsx,
     "listings.compose": render_listing_compose_page_tsx,
+    "recordings.list": render_recordings_page_tsx,
 }
 
 

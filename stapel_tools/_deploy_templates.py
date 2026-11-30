@@ -273,6 +273,15 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_ROOT"
 
 ENV_FILE="${1:-.env}"
+# svc-*.yml read their env_file from this; the --env-file flag alone sets
+# interpolation only and does not change what the containers see.
+export STAPEL_ENV_FILE="$ENV_FILE"
+# A service file that pins its own env_file would read another env than the
+# one checked below.
+if grep -nE "^[[:space:]]+env_file:" svc-*.yml 2>/dev/null | grep -v STAPEL_ENV_FILE; then
+    echo "deploy: the service file(s) above pin env_file; use the STAPEL_ENV_FILE variable" >&2
+    exit 1
+fi
 
 sh "$SCRIPT_DIR/check-env.sh" "$ENV_FILE"
 
@@ -350,6 +359,7 @@ if [ "${1:-}" = "--baseline" ]; then
     shift
 fi
 ENV_FILE="${1:-.env}"
+export STAPEL_ENV_FILE="$ENV_FILE"
 
 DOCKER="${DOCKER:-docker}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"

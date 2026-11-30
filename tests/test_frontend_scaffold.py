@@ -4,6 +4,7 @@ canon, AGENTS.md, pre-commit README canon. Covers monolith (the "recommended"
 is an explicit follow-up, not built here — see AGENTS_MD's FRONTEND_SECTION
 only rendering for has_frontend=True)."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -53,8 +54,16 @@ def _docker_compose_config(project_dir, *files):
     args = ["docker", "compose"]
     for f in files:
         args += ["-f", str(project_dir / f)]
-    args += ["--env-file", str(project_dir / ".env"), "config"]
-    proc = subprocess.run(args, cwd=project_dir, capture_output=True, text=True)
+    # The local stack runs on the committed .env.local (which names itself as
+    # STAPEL_ENV_FILE); a stand runs as deploy/deploy.sh does, exporting it.
+    local = any(f == "docker-compose.local.yml" for f in files)
+    env_file = ".env.local" if local else ".env"
+    env = {**os.environ}
+    env.pop("STAPEL_ENV_FILE", None)
+    if not local:
+        env["STAPEL_ENV_FILE"] = env_file
+    args += ["--env-file", str(project_dir / env_file), "config"]
+    proc = subprocess.run(args, cwd=project_dir, capture_output=True, text=True, env=env)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     return yaml.safe_load(proc.stdout)
 

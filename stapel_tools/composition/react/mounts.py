@@ -223,11 +223,13 @@ REACT_MOUNTS: dict[str, dict] = {
     "forms.list": {},
     "forms.builder": {"route_params": {"formId": "string"}},
     "forms.responses": {"route_params": {"formId": "string"}},
-    # recordings-react 0.6.1 — RecordingsList: every prop optional (`onOpen`
-    # omitted renders static rows; the detail route is reached from the menu).
+    # recordings-react — the list is a container page (bricks.CONTAINER_PAGES):
+    # mounted bare it had no way to upload (`renderCreateAction` unfilled, and
+    # the uploader needs the active workspace, which only workspaces-react
+    # knows) and no way into a recording (`onOpen` unset, static rows).
     # The other two require the id their own address carries, and `linkToken`
     # is a BEARER SECRET: it belongs in the route and nowhere else.
-    "recordings.list": {},
+    "recordings.list": {"composite": "recordings.list"},
     "recordings.detail": {"route_params": {"recordingId": "string"}},
     "share.view": {"route_params": {"linkToken": "string"}},
     # moderation-react 0.1.1 — all four screens take ZERO required props, read

@@ -95,7 +95,11 @@ def make_context(
         render_local_posture,
         resolve,
     )
-    from ._module_config import render_settings_block
+    from ._module_config import (
+        inject_instance_workspace,
+        inject_recordings_ownership,
+        render_settings_block,
+    )
 
     module = slug.replace("-", "_")
     module_cap = "".join(p.capitalize() for p in module.split("_"))
@@ -148,6 +152,7 @@ def make_context(
     dev_mock_providers = render_local_posture(comp)
     from ._wiring import (
         boot_smoke_extra,
+        instance_workspace_selected,
         keys_for_apps,
         moderation_selected,
         realtime_selected,
@@ -156,9 +161,12 @@ def make_context(
         render_dev_wiring,
         render_pytest_plugins,
         render_wiring,
+        scopes_py,
     )
 
     selected_keys = keys_for_apps(apps)
+    module_config = inject_instance_workspace(module_config, selected_keys, comp)
+    module_config = inject_recordings_ownership(module_config, selected_keys)
     return {
         "TITLE": title,
         "SLUG": slug,
@@ -182,6 +190,9 @@ def make_context(
         # instant it reached a template with no matching placeholder to
         # short-circuit on.
         "HAS_CDN": "true" if "stapel_cdn" in apps else "",
+        # ffmpeg/ffprobe for the media pipelines (stapel_recordings.E006:
+        # the recordings convert stage refuses to boot without them).
+        "MEDIA_APT": " ffmpeg" if {"stapel_recordings", "stapel_video"} & set(apps) else "",
         "ACTION_TRANSPORT": action_transport,
         "FUNCTION_TRANSPORT": function_transport,
         "TASK_DISPATCH": task_dispatch,
@@ -196,10 +207,13 @@ def make_context(
         # Plain string flag (see HAS_CDN): the moderation lead bootstrap command.
         "HAS_MODERATION": "true" if moderation_selected(selected_keys) else "",
         "BOOT_SMOKE_EXTRA": boot_smoke_extra(selected_keys),
-        "BOOTSTRAP_SEED": render_bootstrap_seed(selected_keys),
+        "BOOTSTRAP_SEED": render_bootstrap_seed(
+            selected_keys, instance_workspace=instance_workspace_selected(selected_keys, comp)),
         "BOOTSTRAP_STARTER": render_bootstrap_starter(selected_keys),
         # Plain string (see HAS_CDN): appended to the service conftest.
         "PYTEST_PLUGINS": render_pytest_plugins(selected_keys),
+        # Raw file body, not a template (see generate_service_files).
+        "SCOPES_PY": scopes_py(selected_keys) or "",
     }
 
 
@@ -355,6 +369,9 @@ def generate_service_files(root: Path, ctx: dict) -> dict[Path, str]:
         files[commands / "__init__.py"] = ""
         files[commands / "commands" / "__init__.py"] = ""
         files[commands / "commands" / "ensure_moderation_lead.py"] = ENSURE_MODERATION_LEAD_PY
+    if ctx.get("SCOPES_PY"):
+        # Workspace scope providers (_wiring.WORKSPACE_SCOPED): project code.
+        files[root / d / "config" / "scopes.py"] = ctx["SCOPES_PY"]
     # Outbox/mailtrap integration harness (G7, system-design §7.12.3 / §7.21).
     files.update(harness_files(root / d / "tests"))
     return files
@@ -548,9 +565,10 @@ def _update_compose_file(
         # DEBUG=False and SECURE_SSL_REDIRECT on, which breaks plain-HTTP
         # local dev outright. Override to config.settings.dev (DEBUG=True,
         # file-mailtrap, debug toolbar, dev-only mock providers), bind-mount
-        # the source for hot reload, and point env_file at .env.local (real
-        # generated secrets + DJANGO_SUPERUSER_*/VITE_* dev defaults) instead
-        # of the base service's own env_file: ".env" (prod).
+        # the source for hot reload. The env file is the base service's
+        # ${STAPEL_ENV_FILE}: .env.local names itself, so `--env-file
+        # .env.local` is the one file the container reads (an override here
+        # would be MERGED with the base list by extends, not replace it).
         # depends_on is repeated here because compose `extends` deliberately
         # does NOT inherit it — and docker-compose.local.yml is self-contained
         # (its own db/redis), so the refs resolve inside the same file.
@@ -559,7 +577,6 @@ def _update_compose_file(
             f"    extends:\n"
             f"      file: {dir_name}.yml\n"
             f"      service: {dir_name}\n"
-            f"    env_file: \".env.local\"\n"
             f"    environment:\n"
             f"      DJANGO_SETTINGS_MODULE: config.settings.dev\n"
             f"    volumes:\n"
@@ -736,7 +753,7 @@ def _add_celery_to_service_yml(root: Path, slug: str, dir_name: str):
     slug_upper = slug.upper().replace("-", "_")
     block = f"""
   {dir_name}-celery:
-    env_file: ".env"
+    env_file: "${{STAPEL_ENV_FILE:?}}"
     image: ${{IMAGE_TAG_{slug_upper}}}
     build:
       context: .
@@ -753,7 +770,7 @@ def _add_celery_to_service_yml(root: Path, slug: str, dir_name: str):
         condition: service_started
 
   {dir_name}-celery-beat:
-    env_file: ".env"
+    env_file: "${{STAPEL_ENV_FILE:?}}"
     image: ${{IMAGE_TAG_{slug_upper}}}
     build:
       context: .

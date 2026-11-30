@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.88.0] — 2026-11-30
+
+A scaffolded recordings project accepts an upload out of the box. Found on a
+freshly generated internal stand (`--modules auth agent recordings
+--auth-model internal`): five gaps on one path, each invisible alone.
+
+- **recordings without workspaces belong to their owner.** stapel-recordings
+  files a recording under a workspace by default and asks stapel-workspaces
+  for membership, failing closed; without workspaces selected no upload was
+  ever accepted. Such a selection now declares
+  `STAPEL_RECORDINGS["OWNERSHIP"] = "user"` (stapel-recordings 0.46.0).
+- **An internal deployment names its own workspace.** With workspaces under
+  `--auth-model internal` the generated settings carry
+  `STAPEL_WORKSPACES["DEFAULT_WORKSPACE_ID"]` (minted once per project) and
+  bootstrap runs `manage.py provision_space --owner $DJANGO_SUPERUSER_USERNAME`
+  after the superuser step, so the bootstrap admin owns the instance instead
+  of being a guest with no workspace (`stapel_workspaces.W002`). The minimal
+  preset lists the same command in its README and `make run`.
+- **ffmpeg in the image** when recordings or video is selected
+  (`stapel_recordings.E006`); every other Dockerfile is byte-identical.
+- **The bootstrap admin has its email.** `createsuperuser --noinput` reads
+  only `USERNAME_FIELD` and `REQUIRED_FIELDS`, so `DJANGO_SUPERUSER_EMAIL` was
+  dropped and the SPA's email sign-in could not reach the admin. Bootstrap now
+  sets it when the admin has none and no other account holds the address.
+- **The recordings list is a container page** (`RecordingsPage`): the
+  uploader above the list and rows that open the recording. With workspaces
+  the upload is filed under the active workspace from
+  `@stapel/workspaces-react`'s selection; without, it names none. Mounted bare,
+  the list showed an unfilled `renderCreateAction` slot and static rows.
+- **Chat, tasks and video boot beside workspaces.** Their shipped providers
+  are single-scope and refuse to boot next to workspaces (`stapel_chat.E005`,
+  `stapel_tasks.E007`, `stapel_video.E009`), so a project selecting chat and
+  workspaces never started. Such a selection now gets `config/scopes.py`
+  (project code, built on `stapel_workspaces.scope`) and the settings point
+  `SCOPE_PROVIDER` at it. Room creation, support operation and task admin ask
+  `chat.rooms.create`, `chat.support.operate` and `tasks.admin`; the owner
+  holds them all.
+- **The container reads the env file that was chosen.** Service files pinned
+  `env_file: ".env"`, and `--env-file` only sets compose interpolation:
+  `deploy/deploy.sh .env.stage` checked `.env.stage` and ran on `.env`, and a
+  clean clone's local stack failed on a missing `.env` (extends merged it next
+  to `.env.local`). Service files now read `${STAPEL_ENV_FILE:?}`; `.env.local`
+  names itself, `deploy.sh` and `verify-stand-state.sh` export it, and
+  `deploy.sh` refuses a service file that pins its own `env_file`.
+- Pins: stapel-workspaces 0.40.0 (`provision_space`, `scope`),
+  stapel-recordings 0.46.0 (`OWNERSHIP`), @stapel/recordings-react 0.12.0 (the
+  uploader reads it), stapel-chat 0.13.0.
+
 ## [0.87.0] — 2026-11-20
 
 The scaffold does itself what generated projects used to work around.

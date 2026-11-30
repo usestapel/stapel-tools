@@ -76,7 +76,6 @@ wait_for_database() {
 }
 
 # Django's own env-driven flow (DJANGO_SUPERUSER_USERNAME/EMAIL/PASSWORD).
-# Nothing here imports a model, so it cannot go stale against the schema.
 ensure_superuser() {
     if [ -z "${DJANGO_SUPERUSER_USERNAME:-}" ] || [ -z "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
         echo "[bootstrap] no DJANGO_SUPERUSER_* in the env, skipping"
@@ -86,6 +85,15 @@ ensure_superuser() {
     # "nothing to do", not a failure.
     python manage.py createsuperuser --noinput ||
         echo "[bootstrap] superuser '${DJANGO_SUPERUSER_USERNAME}' already exists"
+    # createsuperuser reads only USERNAME_FIELD and REQUIRED_FIELDS from the
+    # env, and the stapel user model requires no email (phone-only projects),
+    # so DJANGO_SUPERUSER_EMAIL was dropped and the SPA's email sign-in could
+    # not reach the admin. Set it when the admin has none and nobody else
+    # holds the address. get_user_model + email only: no schema to go stale.
+    if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ]; then
+        python manage.py shell -c "import os; from django.contrib.auth import get_user_model; U = get_user_model(); e = os.environ['DJANGO_SUPERUSER_EMAIL']; u = U.objects.filter(**{U.USERNAME_FIELD: os.environ['DJANGO_SUPERUSER_USERNAME']}).first(); free = u is not None and not U.objects.filter(email__iexact=e).exclude(pk=u.pk).exists(); (free and not u.email) and (setattr(u, 'email', e) or u.save(update_fields=['email']))" ||
+            echo "[bootstrap] could not set the superuser email"
+    fi
     return 0
 }
 

@@ -447,6 +447,128 @@ class Command(BaseCommand):
 '''
 
 
+#: Modules whose shipped ScopeProvider is single-scope and refuses to boot
+#: beside workspaces (stapel_chat.E005, stapel_tasks.E007, stapel_video.E009).
+#: With workspaces selected, the project gets config/scopes.py built on
+#: stapel_workspaces.scope and the settings point at it.
+WORKSPACE_SCOPED = {
+    "chat": ("STAPEL_CHAT", "ChatScopeProvider"),
+    "tasks": ("STAPEL_TASKS", "TasksScopeProvider"),
+    "video": ("STAPEL_VIDEO", "VideoScopeProvider"),
+}
+
+_SCOPES_HEAD = '''\
+"""Scope providers: chat, tasks and video see one workspace at a time.
+
+The request's workspace is stapel_workspaces.scope.active_workspace_id: the
+X-Workspace-Id header when the caller is a member there, else the preferred
+workspace, else STAPEL_WORKSPACES["DEFAULT_WORKSPACE_ID"], else the only one.
+Without one a provider lists nothing and refuses writes.
+
+Project code: rename the capabilities to the project's roles
+(STAPEL_WORKSPACES["ROLES"]); the owner role holds every capability.
+"""
+from stapel_workspaces.scope import WorkspaceScope
+'''
+
+_SCOPES = {
+    "chat": '''
+
+from stapel_chat.scope import ScopeProvider as _ChatScope
+
+
+class ChatScopeProvider(WorkspaceScope, _ChatScope):
+    def resolve(self, request):
+        return self.workspace_of(request)
+
+    def filter(self, queryset, request):
+        return self.only_workspace(queryset, request)
+
+    def can_operate(self, request, conversation=None):
+        key = conversation.scope_key if conversation is not None else self.workspace_of(request)
+        return self.grants(request.user, key, "chat.support.operate")
+
+    def is_scope_member(self, user, scope_key):
+        return self.member_of(user, scope_key)
+
+    def can_manage_rooms(self, request, scope_key):
+        return self.grants(request.user, scope_key, "chat.rooms.create")
+''',
+    "tasks": '''
+
+from stapel_tasks.scope import ADMIN
+from stapel_tasks.scope import ScopeProvider as _TasksScope
+
+
+class TasksScopeProvider(WorkspaceScope, _TasksScope):
+    def resolve(self, request):
+        return self.workspace_of(request) or None
+
+    def filter(self, queryset, request):
+        field = "workspace_id" if any(
+            f.name == "workspace_id" for f in queryset.model._meta.fields) else "board__workspace_id"
+        return self.only_workspace(queryset, request, field=field)
+
+    def can(self, request, action, board=None):
+        key = str(board.workspace_id) if board is not None and board.workspace_id else self.workspace_of(request)
+        if action == ADMIN:
+            return self.grants(request.user, key, "tasks.admin")
+        return self.member_of(request.user, key)
+''',
+    "video": '''
+
+from stapel_video.scope import ScopeProvider as _VideoScope
+
+
+class VideoScopeProvider(WorkspaceScope, _VideoScope):
+    def resolve(self, request):
+        return self.workspace_of(request)
+
+    def filter(self, queryset, request):
+        return self.only_workspace(queryset, request)
+
+    def is_member(self, request, scope_key):
+        return self.member_of(request.user, scope_key)
+''',
+}
+
+_SCOPES_SETTINGS = '''
+# ─── Workspace scope providers (config/scopes.py) ───────────────────────────
+# The shipped providers are single-scope and refuse to boot beside workspaces
+# ({checks}). An explicit SCOPE_PROVIDER set above wins.
+{assignments}'''
+
+
+def workspace_scoped(libs: list[str]) -> list[str]:
+    """Selected modules that need a workspace scope provider."""
+    if "workspaces" not in libs:
+        return []
+    return [k for k in WORKSPACE_SCOPED if k in libs]
+
+
+def scopes_py(libs: list[str]) -> str | None:
+    """``config/scopes.py`` for the selection, or None."""
+    keys = workspace_scoped(libs)
+    if not keys:
+        return None
+    return _SCOPES_HEAD + "".join(_SCOPES[k] for k in keys)
+
+
+def render_workspace_scopes(libs: list[str]) -> str:
+    keys = workspace_scoped(libs)
+    if not keys:
+        return ""
+    checks = {"chat": "stapel_chat.E005", "tasks": "stapel_tasks.E007", "video": "stapel_video.E009"}
+    lines = []
+    for k in keys:
+        ns, cls = WORKSPACE_SCOPED[k]
+        lines.append(
+            f'{ns} = {{"SCOPE_PROVIDER": "config.scopes.{cls}", '
+            f'**(globals().get("{ns}") or {{}})}}\n')
+    return _SCOPES_SETTINGS.format(
+        checks=", ".join(checks[k] for k in keys), assignments="".join(lines))
+
+
 def moderation_selected(libs: list[str]) -> bool:
     return "moderation" in libs and "auth" in libs
 
@@ -463,6 +585,7 @@ def render_wiring(libs: list[str], *, flavor: str) -> str:
         parts.append(LISTINGS_WITHOUT_GEO)
     if moderation_selected(libs):
         parts.append(MODERATION_ROLES)
+    parts.append(render_workspace_scopes(libs))
     if realtime_selected(libs):
         parts.append(_REALTIME_MONOLITH if flavor == "monolith" else _REALTIME_MINIMAL)
     parts.append(render_beat_schedule(libs, flavor=flavor))
@@ -587,11 +710,27 @@ def render_pytest_plugins(libs: list[str]) -> str:
     )
 
 
-def render_bootstrap_seed(libs: list[str]) -> str:
+def instance_workspace_selected(libs: list[str], comp) -> bool:
+    """Workspaces under an internal posture: the instance's own workspace is
+    named in settings (``inject_instance_workspace``) and made at boot."""
+    return "workspaces" in libs and comp is not None and comp.model == "internal"
+
+
+INSTANCE_WORKSPACE_BOOTSTRAP = '''
+# optional: the instance's own workspace (STAPEL_WORKSPACES["DEFAULT_WORKSPACE_ID"]),
+# owned by the bootstrap admin, who thereby owns the instance. Idempotent;
+# without DJANGO_SUPERUSER_USERNAME it does nothing.
+optional "instance-workspace" python manage.py provision_space --owner "${DJANGO_SUPERUSER_USERNAME:-}"
+'''
+
+
+def render_bootstrap_seed(libs: list[str], *, instance_workspace: bool = False) -> str:
     """``optional`` bootstrap steps for each selected module's idempotent seed
     (reference data a fresh app needs: currencies, a starter category tree)."""
     lines = [_seed_step(cmd) for cmd in seed_commands(libs)]
     out = ("\n" + "\n".join(lines) + "\n") if lines else ""
+    if instance_workspace:
+        out += INSTANCE_WORKSPACE_BOOTSTRAP
     if moderation_selected(libs):
         out += MODERATION_LEAD_BOOTSTRAP
     return out

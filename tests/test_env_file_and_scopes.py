@@ -1,0 +1,114 @@
+"""The env file a container reads, and workspace scope providers.
+
+1. ``--env-file X`` only sets compose interpolation; a service's own
+   ``env_file`` decides what the container sees. A service file pinned to
+   ``.env`` made ``deploy.sh .env.stage`` check one file and run on another,
+   and a clean clone's local stack fail on a missing ``.env``.
+2. chat/tasks/video beside workspaces refuse to boot on their shipped
+   single-scope providers; the scaffold emits ``config/scopes.py``.
+"""
+import ast
+import os
+import shutil
+import subprocess
+
+import pytest
+import yaml
+
+from stapel_tools._wiring import render_wiring, scopes_py, workspace_scoped
+from stapel_tools.create_project import create_project
+
+
+def _create(tmp_path, modules=("core",)):
+    create_project(
+        name="app", project_type="monolith", title="App",
+        url="https://x.dev", company_name="X", company_email="x@x.dev",
+        modules=list(modules), output_dir=tmp_path,
+        use_submodules=False, init_git=False,
+    )
+    return tmp_path / "app"
+
+
+def _config(proj, compose_file, env_file, export=None):
+    env = {k: v for k, v in os.environ.items() if k != "STAPEL_ENV_FILE"}
+    if export:
+        env["STAPEL_ENV_FILE"] = export
+    return subprocess.run(
+        ["docker", "compose", "-f", compose_file, "--env-file", env_file, "config"],
+        cwd=proj, capture_output=True, text=True, env=env,
+    )
+
+
+def test_every_service_env_file_follows_stapel_env_file(tmp_path):
+    proj = _create(tmp_path)
+    svc = yaml.safe_load((proj / "svc-app.yml").read_text())["services"]["svc-app"]
+    assert svc["env_file"].startswith("${STAPEL_ENV_FILE:?")
+    assert "env_file" not in (proj / "docker-compose.local.yml").read_text()
+    assert "STAPEL_ENV_FILE=.env.local" in (proj / ".env.local").read_text()
+    deploy = (proj / "deploy" / "deploy.sh").read_text()
+    assert deploy.index('export STAPEL_ENV_FILE="$ENV_FILE"') < deploy.index('sh "$SCRIPT_DIR/check-env.sh"')
+    assert 'export STAPEL_ENV_FILE="$ENV_FILE"' in (proj / "deploy" / "verify-stand-state.sh").read_text()
+
+
+@pytest.mark.skipif(shutil.which("docker") is None, reason="needs the docker CLI")
+def test_the_container_reads_the_env_file_that_was_chosen(tmp_path):
+    proj = _create(tmp_path)
+    (proj / ".env").unlink(missing_ok=True)
+    # A clean clone: no .env, the committed .env.local alone runs the stack.
+    local = _config(proj, "docker-compose.local.yml", ".env.local")
+    assert local.returncode == 0, local.stderr
+    env = yaml.safe_load(local.stdout)["services"]["svc-app"]["environment"]
+    assert env["STAPEL_LOCAL_ENV"] == "1"
+
+    (proj / ".env").write_text("REVIEW_MARKER=from-default-env\n")
+    (proj / ".env.stage").write_text("REVIEW_MARKER=from-stage\n")
+    stage = _config(proj, "docker-compose.yml", ".env.stage", export=".env.stage")
+    assert stage.returncode == 0, stage.stderr
+    env = yaml.safe_load(stage.stdout)["services"]["svc-app"]["environment"]
+    assert env["REVIEW_MARKER"] == "from-stage"
+
+    # Without the export a stand run fails loudly instead of reading .env.
+    bare = _config(proj, "docker-compose.yml", ".env.stage")
+    assert bare.returncode != 0 and "STAPEL_ENV_FILE" in bare.stderr
+
+
+def test_deploy_refuses_a_service_file_with_a_pinned_env_file(tmp_path):
+    proj = _create(tmp_path)
+    svc = proj / "svc-app.yml"
+    svc.write_text(svc.read_text().replace(
+        'env_file: "${STAPEL_ENV_FILE:?set STAPEL_ENV_FILE to the env file passed as --env-file}"',
+        'env_file: ".env"'))
+    (proj / ".env.stage").write_text("X=1\n")
+    r = subprocess.run(["sh", "deploy/deploy.sh", ".env.stage"], cwd=proj,
+                       capture_output=True, text=True)
+    assert r.returncode == 1 and "pin env_file" in r.stderr
+
+
+@pytest.mark.parametrize("libs, expected", [
+    (["workspaces", "chat"], ["chat"]),
+    (["workspaces", "chat", "tasks", "video"], ["chat", "tasks", "video"]),
+    (["chat", "tasks"], []),
+    (["workspaces"], []),
+])
+def test_providers_only_beside_workspaces(libs, expected):
+    assert workspace_scoped(libs) == expected
+    body = scopes_py(libs)
+    assert (body is None) == (not expected)
+    wiring = render_wiring(libs, flavor="monolith")
+    for key, ns, cls in (("chat", "STAPEL_CHAT", "ChatScopeProvider"),
+                         ("tasks", "STAPEL_TASKS", "TasksScopeProvider"),
+                         ("video", "STAPEL_VIDEO", "VideoScopeProvider")):
+        line = f'{ns} = {{"SCOPE_PROVIDER": "config.scopes.{cls}"'
+        assert (line in wiring) == (key in expected)
+        if body is not None:
+            assert (f"class {cls}(" in body) == (key in expected)
+    if body is not None:
+        ast.parse(body)
+
+
+def test_monolith_writes_config_scopes(tmp_path):
+    proj = _create(tmp_path, modules=["core", "auth", "workspaces", "chat"])
+    scopes = proj / "svc-app" / "config" / "scopes.py"
+    assert "class ChatScopeProvider(WorkspaceScope, _ChatScope)" in scopes.read_text()
+    base = (proj / "svc-app" / "config" / "settings" / "base.py").read_text()
+    assert '"SCOPE_PROVIDER": "config.scopes.ChatScopeProvider"' in base

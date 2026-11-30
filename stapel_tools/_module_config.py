@@ -470,6 +470,44 @@ def inject_unbilled_workspaces(
     return merged
 
 
+def inject_recordings_ownership(
+    module_config: dict[str, dict] | None, selected: list[str],
+) -> dict[str, dict] | None:
+    """stapel-recordings files a recording under a workspace by default and
+    asks stapel-workspaces for membership, failing closed. A selection
+    without workspaces would refuse every upload, so its recordings belong
+    to their owner (``OWNERSHIP="user"``, stapel-recordings 0.46). An
+    explicit value still wins."""
+    if "recordings" not in selected or "workspaces" in selected:
+        return module_config
+    merged = {**(module_config or {})}
+    merged["recordings"] = {"OWNERSHIP": "user", **(merged.get("recordings") or {})}
+    return merged
+
+
+def inject_instance_workspace(
+    module_config: dict[str, dict] | None, selected: list[str], comp,
+) -> dict[str, dict] | None:
+    """An internal deployment names its own workspace.
+
+    Under ``private_space`` the creation policy is ``instance_owner``, and
+    the instance owner IS the owner of ``DEFAULT_WORKSPACE_ID``. Unset, nobody
+    can create a workspace (stapel_workspaces.W002), the bootstrap admin is a
+    guest with no space, and every module that files data under a workspace
+    (recordings) refuses it. The id is minted here, once per project, and
+    bootstrap creates the workspace under it (``provision_space``). An
+    explicit value still wins."""
+    if "workspaces" not in selected or comp is None or comp.model != "internal":
+        return module_config
+    import uuid
+
+    merged = {**(module_config or {})}
+    merged["workspaces"] = {
+        "DEFAULT_WORKSPACE_ID": str(uuid.uuid4()), **(merged.get("workspaces") or {}),
+    }
+    return merged
+
+
 def inject_listings_auto_approve(
     module_config: dict[str, dict] | None, selected: list[str],
 ) -> dict[str, dict] | None:

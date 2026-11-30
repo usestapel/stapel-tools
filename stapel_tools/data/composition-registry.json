@@ -61,6 +61,12 @@
       ],
       "optional": []
     },
+    "recordings.list": {
+      "requires": [],
+      "optional": [
+        "workspaces"
+      ]
+    },
     "listings.compose": {
       "requires": [
         "categories",
@@ -1031,7 +1037,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/recordings-react",
-          "version": "0.11.2",
+          "version": "0.12.0",
           "released": true,
           "entries": [
             "recordings.list",

@@ -968,6 +968,10 @@ CONTAINER_ROOTS: dict[str, ContainerRoot] = {
 # fill a part the screen degrades around on its own.
 CONTAINER_PAGES: dict[str, CompositePage] = {
     "feed.home": CompositePage(entry_id="feed.home", requires=("cdn",)),
+    # With workspaces, a recording is created inside the active one (runtime
+    # state only workspaces' selection holds); without, it belongs to its
+    # owner (STAPEL_RECORDINGS["OWNERSHIP"] = "user").
+    "recordings.list": CompositePage(entry_id="recordings.list", requires=(), optional=("workspaces",)),
     "listings.compose": CompositePage(
         entry_id="listings.compose",
         requires=("categories", "cdn"),
