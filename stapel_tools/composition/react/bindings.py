@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.28.1",
+        version="0.28.3",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",
@@ -148,14 +148,14 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # L0 — no client, no provider, no runtime. See the dict docstring.
     "attributes": ReactBinding(
         package="@stapel/attributes-react",
-        version="0.18.0",
+        version="0.18.1",
         register_i18n="registerAttributesI18n",
     ),
     # One entry, hanging from the container-owned `account.root`: the
     # wallet is an account screen, never a tab of its own.
     "billing": ReactBinding(
         package="@stapel/billing-react",
-        version="0.12.0",
+        version="0.12.1",
         provider="BillingProvider",
         create_runtime="createBillingRuntime",
         register_i18n="registerBillingI18n",
@@ -168,7 +168,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # container root is involved.
     "calendar": ReactBinding(
         package="@stapel/calendar-react",
-        version="0.9.1",
+        version="0.9.2",
         provider="CalendarProvider",
         create_runtime="createCalendarRuntime",
         register_i18n="registerCalendarI18n",
@@ -179,7 +179,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "categories": ReactBinding(
         package="@stapel/categories-react",
-        version="0.36.0",
+        version="0.36.1",
         provider="CategoriesProvider",
         create_runtime="createCategoriesRuntime",
         register_i18n="registerCategoriesI18n",
@@ -194,14 +194,14 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.8.2",
+        version="0.8.3",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
     ),
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.23.1",
+        version="0.23.2",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -229,7 +229,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # `/currencies/api/v1/api/v1/` — a 404 on a screen that looks wired.
     "currencies": ReactBinding(
         package="@stapel/currencies-react",
-        version="0.4.0",
+        version="0.4.1",
         provider="CurrenciesProvider",
         create_runtime="createCurrenciesRuntime",
         register_i18n="registerCurrenciesI18n",
@@ -253,7 +253,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # container-owned `account.root`.
     "forms": ReactBinding(
         package="@stapel/forms-react",
-        version="0.4.2",
+        version="0.4.3",
         provider="FormsProvider",
         create_runtime="createFormsRuntime",
         register_i18n="registerFormsI18n",
@@ -265,7 +265,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "gdpr": ReactBinding(
         package="@stapel/gdpr-react",
-        version="0.4.1",
+        version="0.4.2",
         provider="GdprProvider",
         create_runtime="createGdprRuntime",
         register_i18n="registerGdprI18n",
@@ -277,7 +277,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "translate": ReactBinding(
         package="@stapel/translate-react",
-        version="0.3.0",
+        version="0.3.1",
         provider="TranslateProvider",
         create_runtime="createTranslateRuntime",
         register_i18n="registerTranslateI18n",
@@ -306,7 +306,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # `/geo/api/v1/api/v1/map/config` and the picker would never open.
     "geo": ReactBinding(
         package="@stapel/geo-react",
-        version="0.7.1",
+        version="0.7.2",
         provider="GeoProvider",
         create_runtime="createGeoRuntime",
         register_i18n="registerGeoI18n",
@@ -324,7 +324,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # cannot each carry "Post a listing".
     "listings": ReactBinding(
         package="@stapel/listings-react",
-        version="0.43.0",
+        version="0.43.1",
         provider="ListingsProvider",
         create_runtime="createListingsRuntime",
         register_i18n="registerListingsI18n",
@@ -362,7 +362,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # signed-out visitor may read (DSA transparency), off the menu.
     "moderation": ReactBinding(
         package="@stapel/moderation-react",
-        version="0.4.0",
+        version="0.4.1",
         provider="ModerationProvider",
         create_runtime="createModerationRuntime",
         register_i18n="registerModerationI18n",
@@ -377,7 +377,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # session) and it opens the feed entry above.
     "notifications": ReactBinding(
         package="@stapel/notifications-react",
-        version="0.13.1",
+        version="0.13.2",
         provider="NotificationsProvider",
         create_runtime="createNotificationsRuntime",
         register_i18n="registerNotificationsI18n",
@@ -392,7 +392,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "profiles": ReactBinding(
         package="@stapel/profiles-react",
-        version="0.27.1",
+        version="0.27.2",
         provider="ProfilesProvider",
         create_runtime="createProfilesRuntime",
         register_i18n="registerProfilesI18n",
@@ -436,7 +436,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # seller page, never on a route of their own (§13.8 item 11).
     "reviews": ReactBinding(
         package="@stapel/reviews-react",
-        version="0.9.0",
+        version="0.9.1",
         provider="ReviewsProvider",
         create_runtime="createReviewsRuntime",
         register_i18n="registerReviewsI18n",
@@ -444,7 +444,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # No STAPEL_LIBS entry — see the dict docstring.
     "search": ReactBinding(
         package="@stapel/search-react",
-        version="0.52.1",
+        version="0.52.2",
         provider="SearchProvider",
         create_runtime="createSearchRuntime",
         register_i18n="registerSearchI18n",
@@ -455,7 +455,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "video": ReactBinding(
         package="@stapel/video-react",
-        version="0.4.0",
+        version="0.4.1",
         provider="VideoProvider",
         create_runtime="createVideoRuntime",
         register_i18n="registerVideoI18n",
@@ -495,7 +495,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # so the seam is simply not emitted and the runtime still is.
     "vocabularies": ReactBinding(
         package="@stapel/vocabularies-react",
-        version="0.5.0",
+        version="0.5.1",
         provider="VocabulariesProvider",
         create_runtime="createVocabulariesRuntime",
         register_i18n="registerVocabulariesI18n",
@@ -513,7 +513,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # `shell_provider` around the member shell whenever this pair is in.
     "workspaces": ReactBinding(
         package="@stapel/workspaces-react",
-        version="0.23.0",
+        version="0.23.1",
         provider="WorkspacesProvider",
         create_runtime="createWorkspacesRuntime",
         register_i18n="registerWorkspacesI18n",

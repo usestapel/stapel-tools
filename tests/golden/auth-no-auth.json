@@ -6,7 +6,7 @@
  "eslint.config.js": "dca7c71af28cf1a0767ed50fd10c3e71444d2ac8ced9cb0925d064e511683478",
  "frontend-publish.sh": "268261c2ec75496abe115405a715a3731e3c23dc3e96ccac8434819883a3e19f",
  "index.html": "b2d739cccc8d5eddd87349aceec8edcd6bd468315bcda97f37b117cf02ad4630",
- "package.json": "f3148f834205259b9aced21e597e20cd440ae19fd9f3fee57fcf943b26a0e684",
+ "package.json": "bb643ef99369c247919935197e73fec59bd49f24f65cd37db81a5692d31bf340",
  "pnpm-workspace.yaml": "ac02d96368617c760f093cfe61fdec64b6244007ab3553e0d6621f706f54a353",
  "src/NotFoundPage.tsx": "b73fd25ce5491a4506b5b3a704b24914a6f5910c209ee7ade1b1708bbc5b9883",
  "src/__tests__/generated.test.ts": "54c42b37257573ae0d291aaf8bce3f5cd9deb35deb495f38eec0e3e65c65dccb",

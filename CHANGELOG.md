@@ -9,6 +9,9 @@ npm during its CI run and the unreleased-pairs gate called the binding stale.
   a selection that names orders gets the cart, checkout and order history.
   The storefront presets stay cart-free (`--modules shop orders` adds it), so
   the shop preset's pending note is gone rather than turned into a member.
+- **Pair pins follow npm.** A stapel-react train published patch releases of
+  21 pairs (the workspaces 0.40.0 contract bump) while 0.88.2 was in CI; the
+  bindings pin what npm serves.
 
 ## [0.88.1] — 2026-11-30
 
