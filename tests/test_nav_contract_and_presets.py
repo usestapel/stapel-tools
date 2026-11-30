@@ -196,7 +196,7 @@ class TestPerRouteAuth:
         )
         assert '{ path: "/qr-confirm", element: <ProtectedRoute><QrConfirmPanel /></ProtectedRoute> },' in src
         # never the sign-in screen: ProtectedRoute redirects THERE.
-        assert '{ path: "/login", element: <AuthPanel /> },' in src
+        assert '{ path: "/login", element: <SignedInRedirect><AuthPanel /></SignedInRedirect> },' in src
 
 
 class TestPublicSurfaceInTheMonolith:

@@ -25,7 +25,7 @@ COMPOSITION_KEYS: dict[str, str] = {
     "modules": "modules", "auth": "want_auth", "landing": "want_landing",
     "authModel": "auth_model", "authKinds": "auth_kinds", "posture": "posture",
     "theme": "theme", "shell": "shell", "slots": "slots", "mobile": "mobile",
-    "strict": "strict", "pitch": "pitch", "recipe": "recipe",
+    "strict": "strict", "pitch": "pitch", "recipe": "recipe", "locale": "locale",
 }
 
 _BINDING_RE = re.compile(r"""^\s*["'](app\.[a-z0-9_.-]+)["']\s*:""", re.MULTILINE)
@@ -59,6 +59,9 @@ def add_nav_arguments(parser: argparse.ArgumentParser, *, mobile: bool = True,
     group.add_argument("--nav-guest", choices=("wall", "hide"), default=None,
                        help="Member destinations for a guest: wall (shown, lead to "
                             "sign-in; default) or hide.")
+    group.add_argument("--nav-sign-in", choices=("standalone", "shell"), default=None,
+                       help="Sign-in on a full-screen page of its own (default under an "
+                            "app header) or inside the chrome (default under a storefront).")
     if mobile:
         group.add_argument("--mobile-nav-preset", choices=list(PRESETS), default=None,
                            help="The mobile app's preset (platforms.kmp).")
@@ -89,6 +92,8 @@ def navigation_from_args(args: argparse.Namespace, base: Optional[dict] = None) 
         guest=args.nav_guest, mobile_preset=getattr(args, "mobile_nav_preset", None),
         mobile_carriers=getattr(args, "mobile_nav", None),
     )
+    if getattr(args, "nav_sign_in", None):
+        flags["signInLayout"] = args.nav_sign_in
     if flags.get("preset") and base:
         # A preset on the command line replaces the file's carriers and header.
         base = {k: v for k, v in base.items() if k not in ("preset", "primary", "header")}

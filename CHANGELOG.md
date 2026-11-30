@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.89.0] — 2026-11-30
+
+Found on a freshly scaffolded Russian product: it spoke English, its sign-in
+sat inside the member area's chrome with the whole menu around it, a visitor
+already signed in got the form again, and `/app` was an empty frame.
+
+- **`--locale en|ru|es`.** The product speaks one language. The frontend runs
+  in it and registers every pair's `<pkg>/i18n/<locale>` catalogue after its
+  English floor (the shell's too); the container's own copy has a Russian
+  edition (`STOREFRONT_I18N_RU`, the section labels); `index.html` carries
+  the `lang`. The backend gets `LANGUAGE_CODE` and `LANGUAGES` with that
+  language alone. The language picker stays routed but leaves the menu.
+  Also a composition-file key (`locale`).
+- **Sign-in on a page of its own** (`navigation.signInLayout`, `--nav-sign-in`):
+  `standalone` by default under an app header, `shell` under a storefront.
+  Standalone sign-in renders in `StandaloneFrame` (the shell's theme, ground
+  and stored light/dark choice, no header or menu) and is listed in
+  `resolved.bare`.
+- **A signed-in visitor is not shown the form.** `/login` is wrapped in
+  `SignedInRedirect`, which sends a session that is already signed in on to
+  the safe `?next=` (or `/app`). The auth panel only left after a sign-in
+  that happened while it was open.
+- **`/app` opens the first member destination** instead of an empty frame.
+
 ## [0.88.2] — 2026-11-30
 
 0.88.1 was tagged but never published: `@stapel/orders-react` 0.3.0 reached

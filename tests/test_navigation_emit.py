@@ -55,7 +55,11 @@ def test_one_layout_route_over_every_route(modules, chrome):
     assert src.count('id: "stapel-shell"') == 1
     assert f"<{chrome}" in plan.files["frontend/src/chrome.generated.tsx"]
     nav = _composition(plan)["navigation"]["resolved"]
-    assert nav["chrome"] == chrome and nav["bare"] == []
+    # An app-header product draws sign-in on a page of its own: the one
+    # route outside the chrome, and the only one.
+    assert nav["chrome"] == chrome
+    assert nav["bare"] in ([], ["/login"])
+    assert (nav["bare"] == ["/login"]) == ('element: <StandaloneFrame />' in src)
 
 
 def test_shop_mounts_sign_in_and_public_routes_inside_the_shell():
@@ -76,9 +80,24 @@ def test_a_monolith_storefront_keeps_off_the_reserved_admin_prefix():
 
 def test_dashboard_wraps_the_member_area_inside_the_same_layout():
     src = _routes(_plan(["auth", "notifications"]))
-    inside = src.split('id: "stapel-shell"', 1)[1]
-    assert 'path: "/login"' in inside and 'path: "/app"' in inside
+    before, inside = src.split('id: "stapel-shell"', 1)
+    assert 'path: "/app"' in inside
     assert "<ProtectedRoute>" in inside and "<Outlet />" in inside
+    # An app header draws sign-in on its own page, outside the chrome.
+    assert '{ path: "/login", element: <SignedInRedirect><AuthPanel /></SignedInRedirect> }' in before
+    assert "element: <StandaloneFrame />" in before
+    assert 'path: "/login"' not in inside
+
+
+def test_sign_in_inside_the_chrome_when_asked():
+    plan = _plan(["auth", "notifications"], navigation={"signInLayout": "shell"})
+    inside = _routes(plan).split('id: "stapel-shell"', 1)[1]
+    assert '{ path: "/login", element: <SignedInRedirect><AuthPanel /></SignedInRedirect> }' in inside
+
+
+def test_the_member_area_opens_its_first_destination():
+    src = _routes(_plan(["auth", "notifications"]))
+    assert '{ index: true, element: <Navigate to="notifications" replace /> }' in src
 
 
 def test_zero_destinations_still_mount_the_shell_with_a_home():

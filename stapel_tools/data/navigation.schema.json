@@ -160,6 +160,12 @@
         "none"
       ]
     },
+    "signInLayout": {
+      "enum": [
+        "standalone",
+        "shell"
+      ]
+    },
     "platforms": {
       "type": "object",
       "additionalProperties": false,

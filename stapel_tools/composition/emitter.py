@@ -107,6 +107,13 @@ def build_composition(
     )
 
     modules = tuple(feature_libs or ())
+    locale = str(ctx.get("locale") or "en")
+    if locale != "en" and "profiles" in modules:
+        # One language, no picker: the language screen stays routed, off the menu.
+        hidden = list(nav_block.get("destinations", {}).get("hidden", ()))
+        if "profiles.language" not in hidden:
+            nav_block = merge_blocks(nav_block, {"destinations": {
+                "hidden": [*hidden, "profiles.language"]}})
     if want_auth is None:
         want_auth = "auth" in modules
     react = PlatformRequest(
@@ -136,6 +143,7 @@ def build_composition(
         strict=bool(strict),
         app_labels=dict(app_labels or {}),
         pitch=(pitch or "").strip(),
+        locale=locale,
     )
 
 

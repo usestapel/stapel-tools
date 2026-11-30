@@ -967,7 +967,7 @@ class TestFrontendNavWiring:
         frontend = proj / "frontend"
         routes_tsx = (frontend / "src" / "routes.tsx").read_text()
         assert 'path: "/login"' in routes_tsx
-        assert '{ path: "/login", element: <AuthPanel /> }' in routes_tsx
+        assert '{ path: "/login", element: <SignedInRedirect><AuthPanel /></SignedInRedirect> }' in routes_tsx
         assert 'AuthPanel' in routes_tsx and '"@stapel/auth-react/default"' in routes_tsx
 
         nav_ts = (frontend / "src" / "nav.generated.ts").read_text()

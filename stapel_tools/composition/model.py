@@ -140,6 +140,9 @@ class Composition:
     app_labels: dict = field(default_factory=dict)
     # the product in one line (the home page's lead); "" = not given
     pitch: str = ""
+    # the one language the product speaks ("en" | "ru" | "es"); pairs ship
+    # `<pkg>/i18n/<locale>`, the backend gets LANGUAGE_CODE from it
+    locale: str = "en"
 
     @property
     def auth_model(self) -> Optional[str]:

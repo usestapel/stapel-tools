@@ -1180,6 +1180,32 @@ FRONTEND_SHELL_REACT_PACKAGE = "@stapel/shell-react"
 # patch with the shell cart icon (released with core 0.31.0).
 FRONTEND_SHELL_REACT_VERSION = "0.20.1"
 
+#: `--locale`: en (every pair's inlined floor) plus the locales every pair
+#: publishes a catalogue for (`<pkg>/i18n/<locale>`).
+PROJECT_LOCALES = ("en", "ru", "es")
+
+#: Django's own name for each `--locale`.
+_LOCALE_NAMES = {"ru": "Русский", "es": "Español"}
+
+_LOCALE_SETTINGS = """
+# ─── Language (stapel-create-project --locale {locale}) ─────────────────────
+# The product speaks one language ({name}): messages, emails and the admin.
+# LANGUAGES holds it alone, so nothing negotiates another.
+LANGUAGE_CODE = "{locale}"
+LANGUAGES = [("{locale}", "{name}")]
+"""
+
+
+def _apply_locale_settings(settings_path: Path, locale: str) -> None:
+    """Append the project's language to its settings (``--locale`` other than
+    en; en keeps stapel-core's default and Django's full list)."""
+    if locale == "en" or not settings_path.exists():
+        return
+    text = settings_path.read_text(encoding="utf-8")
+    settings_path.write_text(
+        text.rstrip("\n") + "\n" + _LOCALE_SETTINGS.format(locale=locale, name=_LOCALE_NAMES[locale]),
+        encoding="utf-8")
+
 # The first `@stapel/shell-react` release that themes ITSELF and reads the
 # container's staff answer. Two facts, one release, because they are one
 # change in the pair:
@@ -2314,6 +2340,9 @@ def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broke
         module_config=module_config,
         auth_composition=auth_comp,
     )
+    _apply_locale_settings(
+        project_dir / ctx["service_dir_name"] / "config" / "settings" / "base.py",
+        ctx.get("locale", "en"))
 
     # cdn auto-wiring (cdn-scaffold-autowire.md): the [images] extra (pyvips)
     # is a REAL pip dependency regardless of whether stapel_cdn itself lands
@@ -2604,6 +2633,7 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
         ),
     )
     _write(project_dir / "config" / "settings.py", r(MINIMAL_SETTINGS))
+    _apply_locale_settings(project_dir / "config" / "settings.py", ctx.get("locale", "en"))
     # boot-smoke gate (R3/§44, `make boot-smoke` — part of `make controls`):
     # dummy-DB overlay over this project's own settings; see its docstring.
     _write(project_dir / "config" / "settings_boot_smoke.py", MINIMAL_BOOT_SMOKE_SETTINGS)
@@ -3206,6 +3236,7 @@ def create_project(
     strict: bool = False,
     pitch: str = "",
     recipe: dict | None = None,
+    locale: str = "en",
 ):
     """Generate a project. ``recipe`` (``{"name", "version"}``) names the
     recipe a control plane composed this project from; it is echoed into
@@ -3480,7 +3511,12 @@ def create_project(
         "company_name": company_name,
         "company_email": company_email,
         "service_dir_name": f"svc-{slug}",
+        "locale": locale,
     }
+    if locale not in PROJECT_LOCALES:
+        raise SystemExit(
+            f"--locale {locale!r}: one of {', '.join(PROJECT_LOCALES)} "
+            "(the locales every pair publishes a catalogue for, plus en)")
 
     # Ensure core is always first, then close over any hard "requires" (a lib
     # requested without a dependency it hard-needs would ship a broken pip
@@ -3723,6 +3759,7 @@ def _write_root_composition(
             "authKinds": auth_kinds, "posture": posture, "theme": theme,
             "slots": dict(slots or {}), "strict": bool(strict), **frontend_input,
             **({"pitch": pitch} if pitch else {}),
+            **({"locale": ctx["locale"]} if ctx.get("locale", "en") != "en" else {}),
         },
         "navigation": block,
         "resolved": resolved,
@@ -4022,6 +4059,11 @@ def main():
              "mobile/). Its package name / bundle id must equal the app id. Without it Firebase "
              "is wired as a no-op that says so.")
     parser.add_argument(
+        "--locale", default=None, choices=PROJECT_LOCALES,
+        help="The one language the product speaks: the frontend registers every pair's "
+             "catalogue for it and runs in it, the backend gets LANGUAGE_CODE / LANGUAGES "
+             "with that language alone. No language switcher is generated.")
+    parser.add_argument(
         "--pitch", default=None, metavar="TEXT",
         help="The product in one line: the lead of the generated home page. Absent, the "
              "home shows the title and the entry points to the top destinations.")
@@ -4037,7 +4079,7 @@ def main():
         ("company_email", "company_email"), ("modules", "modules"),
         ("auth_model", "auth_model"), ("auth_kinds", "auth_kinds"),
         ("posture", "posture"), ("theme", "theme"), ("shell", "shell"),
-        ("mobile", "mobile"), ("pitch", "pitch"),
+        ("mobile", "mobile"), ("pitch", "pitch"), ("locale", "locale"),
     ):
         if getattr(args, attr) is None and file_values.get(key) is not None:
             value = file_values[key]
@@ -4176,6 +4218,7 @@ def main():
         strict=strict,
         pitch=args.pitch or "",
         recipe=file_values.get("recipe"),
+        locale=args.locale or "en",
     )
 
 

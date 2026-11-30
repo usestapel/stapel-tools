@@ -515,7 +515,7 @@ const ListingSubjectOwner: NonNullable<ChatSlots["subjectOwner"]> = ({ subject, 
 def render_modules_tsx(
     entries: list[dict], *, has_cdn: bool = False, shell_react: bool = False,
     container_i18n: bool = False, auto_anonymous_actions: tuple[str, ...] = (),
-    app_labels: bool = False,
+    app_labels: bool = False, locale: str = "en",
 ) -> str:
     """Generates ``frontend/src/modules.tsx`` — the DATA-DRIVEN registry of
     every selected ``@stapel/<module>-react`` pair (create_project.py's
@@ -602,6 +602,10 @@ def render_modules_tsx(
     # cart) is not a 401 for a visitor who never pressed "continue as guest".
     # The list comes from create_project._auto_anonymous_actions.
     elevation_wired = "auth" in keys and bool(auto_anonymous_actions)
+    # `--locale`: the app runs in it, and every pair's real catalogue for it
+    # is registered after that pair's English floor.
+    localized = locale in PAIR_LOCALES
+    locale_suffix = locale[:1].upper() + locale[1:]
     core_names = ["createI18n", "createStapelQueryClient"]
     if elevation_wired:
         core_names.append("ElevationProvider")
@@ -651,8 +655,13 @@ def render_modules_tsx(
         ]
         names += [n for n in seam_imports.get(e["package"], ()) if n not in names]
         lines.append(f'import {{ {", ".join(names)} }} from "{e["package"]}";')
+        if localized:
+            lines.append(
+                f'import {{ {e["register_i18n"]}{locale_suffix} }} from "{e["package"]}/i18n/{locale}";')
         if e.get("default_component"):
             lines.append(f'import {{ {e["default_component"]} }} from "{e["package"]}/default";')
+    if localized and shell_react:
+        lines.append(f'import {{ registerShellI18n{locale_suffix} }} from "@stapel/shell-react/i18n/{locale}";')
     cdn_helpers = []
     if needs_cdn_avatar_helper:
         cdn_helpers.append("avatarUrlFor")
@@ -667,7 +676,7 @@ def render_modules_tsx(
         lines.append('import type { ChatSlots } from "@stapel/chat-react";')
     lines.append("")
     lines.append('const query = createStapelQueryClient({ cacheVersion: "0.0.0" });')
-    lines.append('const i18n = createI18n({ locale: "en" });')
+    lines.append(f"const i18n = createI18n({{ locale: {json.dumps(locale)} }});")
     lines.append("")
     if chat_subject_owner:
         lines.extend(_LISTING_SUBJECT_OWNER_TSX.splitlines())
@@ -710,11 +719,15 @@ def render_modules_tsx(
                 f'({{ baseUrl: {json.dumps(pair_base_url(e))} }});'
             )
         lines.append(f"{e['register_i18n']}(i18n);")
+        if localized:
+            lines.append(f"{e['register_i18n']}{locale_suffix}(i18n);")
     if shell_react:
         lines.append("registerShellI18n(i18n);")
+        if localized:
+            lines.append(f"registerShellI18n{locale_suffix}(i18n);")
     if container_i18n:
         # The container's own copy goes on LAST — the documented order.
-        lines.append('registerStorefrontI18n(i18n, "en");')
+        lines.append(f"registerStorefrontI18n(i18n, {json.dumps(locale)});")
     if app_labels:
         lines.append("registerAppLabels(i18n);")
     if seams:
@@ -730,13 +743,15 @@ def render_modules_tsx(
     # does not invent a product's voice in a language nobody reviewed.
     section_roots = parent_roots_needed(entries)
     if section_roots:
+        nav_copy = MONOLITH_NAV_I18N.get(locale, MONOLITH_NAV_I18N_EN)
         bundle = {
-            MONOLITH_CONTAINER_ROOTS[root]["labelKey"]: MONOLITH_NAV_I18N_EN[
+            MONOLITH_CONTAINER_ROOTS[root]["labelKey"]: nav_copy[
                 MONOLITH_CONTAINER_ROOTS[root]["labelKey"]
             ]
             for root in section_roots
         }
-        lines.append(f"i18n.registerBundle(\"en\", {json.dumps(bundle, indent=2)});")
+        lines.append(f"i18n.registerBundle({json.dumps(locale)}, "
+                     f"{json.dumps(bundle, indent=2, ensure_ascii=False)});")
     lines.append("")
     lines.append(f"export const INSTALLED_REACT_MODULES = {_ts_string_array([e['key'] for e in entries])} as const;")
     lines.append("")
@@ -922,6 +937,14 @@ MONOLITH_NAV_I18N_EN: dict[str, str] = {
     "app.nav.account": "Account",
     "shell.nav.admin": "Admin",
 }
+
+#: The same labels for `--locale ru`.
+MONOLITH_NAV_I18N_RU: dict[str, str] = {
+    "app.nav.account": "Аккаунт",
+    "shell.nav.admin": "Администрирование",
+}
+
+MONOLITH_NAV_I18N: dict[str, dict[str, str]] = {"en": MONOLITH_NAV_I18N_EN, "ru": MONOLITH_NAV_I18N_RU}
 
 
 def render_nav_generated_ts(nav_pairs: list[dict], *, auth_wired: bool = True) -> str:
@@ -1138,6 +1161,7 @@ def render_routes_tsx(
     not_found: bool = False,
     chrome: tuple[str, str] = ("AppChrome", "./chrome.generated.js"),
     home: tuple[str, str] | None = None,
+    sign_in_layout: str = "shell",
 ) -> str:
     """``frontend/src/routes.tsx`` for the ``app`` shape (``<AppShell/>``):
     ONE layout route (id ``stapel-shell``, the chrome) over every route.
@@ -1177,7 +1201,7 @@ def render_routes_tsx(
     )
     needs_cdn_avatar_helper = has_cdn and uses_profile_settings
 
-    needs_navigate = app_route_present and not want_landing
+    needs_navigate = app_route_present and (not want_landing or bool(app_children))
     router_names = ["createBrowserRouter"]
     if needs_navigate:
         router_names.append("Navigate")
@@ -1186,8 +1210,9 @@ def render_routes_tsx(
     lines: list[str] = [
         "/**",
         " * GENERATED — react-router v7 route tree: one layout route (the shell)",
-        " * over every route — the landing, sign-in, every public screen and the",
-        " * gated member area alike. react-router v7 ships v6-future behaviour as",
+        " * over every route — the landing, every public screen and the gated",
+        " * member area alike; sign-in too, unless the navigation draws it on its",
+        " * own page (`signInLayout: standalone`). react-router v7 ships v6-future behaviour as",
         " * its own default; there is no future-flags object to configure here.",
         " *",
         " * Do not hand-edit the tree: add a screen through stapel.app-nav.json",
@@ -1199,6 +1224,9 @@ def render_routes_tsx(
     ]
     if auth_wired:
         lines.append('import { ProtectedRoute } from "./ProtectedRoute.js";')
+        lines.append('import { SignedInRedirect } from "./SignedInRedirect.js";')
+        if sign_in_layout == "standalone" and any(r["path"] == "/login" for r in absolute_routes):
+            lines.append('import { StandaloneFrame } from "./StandaloneFrame.js";')
     if admin_gated:
         lines.append('import { AdminGate } from "./AdminGate.js";')
     if want_landing:
@@ -1230,6 +1258,11 @@ def render_routes_tsx(
     elif home is not None:
         body.append(f"      {{ index: true, element: <{home[0]} /> }},")
 
+    # Sign-in outside the chrome (`signInLayout: standalone`): a full-screen
+    # page of its own, so a visitor is not shown the member area's menu
+    # around the form. Either way a session that is already signed in is
+    # sent on to `?next=` instead of being shown the form again.
+    standalone: list[str] = []
     for r in absolute_routes:
         entry = r["entry"]
         comp = entry["component"]["export"]
@@ -1238,6 +1271,11 @@ def render_routes_tsx(
             if comp == "ProfileSettings" and not entry.get("_app")
             else elements[entry["id"]]
         )
+        if r["path"] == "/login" and auth_wired:
+            element = f"<SignedInRedirect>{element}</SignedInRedirect>"
+            if sign_in_layout == "standalone":
+                standalone.append(f'      {{ path: "{r["path"]}", element: {element} }},')
+                continue
         # Per-route `requiresAuth`: "/app" is gated as a whole, but an
         # ABSOLUTE-path entry is a sibling of it, so its own flag is the only
         # gate it has (auth.qr_confirm: `surface: "public"`, `requiresAuth:
@@ -1258,6 +1296,12 @@ def render_routes_tsx(
             body.append("        ),")
         if app_children:
             body.append("        children: [")
+            # "/app" itself opens the first member destination, never an
+            # empty frame.
+            first = next((c for c in app_children if not _is_admin_entry(c["entry"])
+                          and ":" not in c["path"]), None)
+            if first is not None:
+                body.append(f'          {{ index: true, element: <Navigate to="{first["path"]}" replace /> }},')
             for c in app_children:
                 entry = c["entry"]
                 comp = entry["component"]["export"]
@@ -1277,6 +1321,9 @@ def render_routes_tsx(
         body.append('      { path: "*", element: <NotFoundPage /> },')
     body.append("    ],")
     body.append("  },")
+    if standalone:
+        body = ["  {", "    element: <StandaloneFrame />,", "    children: [",
+                *standalone, "    ],", "  },", *body]
     if not_found:
         # One pathless root carries the errorElement for every route below
         # it: a loader 404 or a render error shows the product's page too.
@@ -2349,6 +2396,76 @@ STOREFRONT_I18N_EN: dict[str, str] = {
 }
 
 
+#: The container's own copy for `--locale ru` (owner, 2026-11-30: a Russian
+#: product speaks Russian everywhere, the container's sentences included).
+#: Same keys as STOREFRONT_I18N_EN; tests hold them equal.
+STOREFRONT_I18N_RU: dict[str, str] = {
+    "storefront.landing.title": "Добро пожаловать",
+    "storefront.landing.body": "",
+    "storefront.landing.cta": "Начать",
+    "storefront.nav.account": "Аккаунт",
+    "shell.nav.admin": "Администрирование",
+    "storefront.admin.title": "Администрирование",
+    "storefront.admin.body": "В этом приложении пока нет экранов администрирования.",
+    "storefront.home.title": "Здесь пока пусто",
+    "storefront.home.body": "Новое появится здесь, как только будет опубликовано.",
+    "storefront.home.browse": "Куда перейти",
+    "storefront.account.title": "Аккаунт",
+    "storefront.account.body": "В аккаунте пока нет разделов.",
+    "storefront.placeholder.title": "Экран объявлен, но не подключён",
+    "storefront.placeholder.body": (
+        "Установленный модуль объявляет этот экран, но генератор его не "
+        "подключил: компоненту нужны данные, которые может передать только "
+        "приложение. Передайте их и замените эту страницу."
+    ),
+    "storefront.placeholder.unknown": (
+        "В этой сборке нет способа подключить пункт меню ниже, поэтому на его "
+        "месте стоит заглушка."
+    ),
+    "storefront.placeholder.entry": "Пункт меню",
+    "storefront.placeholder.component": "Компонент",
+    "storefront.placeholder.missing": "Что должно передать приложение",
+    "storefront.admin.refused.title": "Этот раздел для администраторов",
+    "storefront.admin.refused.body": (
+        "Вы вошли, а этот раздел принадлежит тем, кто управляет приложением. "
+        "С вашим аккаунтом всё в порядке. Раздел показан, а не скрыт, чтобы "
+        "можно было запросить доступ."
+    ),
+    "storefront.gate.asking": "Проверяем доступ",
+    "storefront.gate.unavailable.title": "Не удалось проверить доступ",
+    "storefront.gate.unavailable.body": (
+        "Это не отказ: ответ просто не пришёл. С вашим аккаунтом ничего не "
+        "изменилось."
+    ),
+    "storefront.gate.retry": "Повторить",
+    "storefront.compose.location.title": "Местоположение пока задаётся координатами",
+    "storefront.compose.location.body": (
+        "В этой сборке нет выбора адреса: геокодер зависит от развёртывания, "
+        "поэтому форма просит широту и долготу. Заполните слот "
+        "`renderLocationPicker` в src/pages/ListingComposePage.tsx и удалите "
+        "это сообщение."
+    ),
+    "storefront.route.invalid.title": "Адрес не указывает на запись",
+    "storefront.route.invalid.body": (
+        "Параметр в адресе не удалось прочитать, открывать нечего. Проверьте "
+        "ссылку."
+    ),
+    "storefront.notfound.title": "По этому адресу ничего нет",
+    "storefront.notfound.body": (
+        "Возможно, ссылка устарела или в ней опечатка. С вашей стороны ничего "
+        "не потеряно."
+    ),
+    "storefront.notfound.home": "На главную",
+    "storefront.routeerror.title": "Не удалось показать страницу",
+    "storefront.routeerror.body": (
+        "При открытии что-то пошло не так. Обычно помогает обновить страницу "
+        "или начать с главной."
+    ),
+}
+
+STOREFRONT_I18N: dict[str, dict[str, str]] = {"en": STOREFRONT_I18N_EN, "ru": STOREFRONT_I18N_RU}
+
+
 def storefront_i18n_symbol(key: str) -> str:
     """`"storefront.gate.unavailable.title"` -> `"gateUnavailableTitle"` — the
     camel name the generated `STOREFRONT_I18N_KEYS` object uses, derived
@@ -2362,8 +2479,9 @@ def render_storefront_i18n_ts(locale: str, *, title: str | None = None,
                               pitch: str = "") -> str:
     """``src/i18n/keys.ts`` — the container's own key registry, its English
     floor, and the registrar the app calls once at startup. ``title`` is the
-    landing page's heading (the project's display name)."""
-    copy = dict(STOREFRONT_I18N_EN)
+    landing page's heading (the project's display name). A locale with its
+    own copy (``STOREFRONT_I18N``) speaks it; any other gets the English floor."""
+    copy = dict(STOREFRONT_I18N.get(locale, STOREFRONT_I18N_EN))
     if title:
         copy["storefront.landing.title"] = title
     if pitch:
@@ -2373,7 +2491,7 @@ def render_storefront_i18n_ts(locale: str, *, title: str | None = None,
         for key in STOREFRONT_I18N_EN
     )
     entries = "\n".join(
-        f'  {json.dumps(key)}: {json.dumps(value)},'
+        f'  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)},'
         for key, value in copy.items()
     )
     return f'''\
@@ -2414,6 +2532,76 @@ export function registerStorefrontI18n(
 ): void {{
   engine.registerBundle(locale, STOREFRONT_I18N_BUNDLE_EN);
 }}
+'''
+
+
+#: ``frontend/src/SignedInRedirect.tsx`` — the sign-in route's guard.
+SIGNED_IN_REDIRECT_TSX = '''\
+/**
+ * GENERATED — a visitor who is already signed in does not get the sign-in
+ * form again: they go on to the safe `?next=` path, or to the member area.
+ * (@stapel/auth-react's panel only leaves after a sign-in that happens while
+ * it is open; a session that arrived before it, from another tab or a
+ * reload, left the form standing.)
+ */
+import type { ReactElement, ReactNode } from "react";
+import { Navigate } from "react-router";
+import { safeNextPath, useAuthSessionState } from "@stapel/auth-react";
+
+export function SignedInRedirect({ children }: { readonly children: ReactNode }): ReactElement {
+  const state = useAuthSessionState();
+  if (state.status === "authenticated" && state.user?.is_anonymous !== true) {
+    const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+    return <Navigate to={next ?? "/app"} replace />;
+  }
+  return <>{children}</>;
+}
+'''
+
+
+#: ``frontend/src/StandaloneFrame.tsx`` — the frame of a page drawn outside
+#: the chrome (`signInLayout: standalone`).
+STANDALONE_FRAME_TSX = '''\
+/**
+ * GENERATED — the frame of a page drawn outside the chrome (sign-in under
+ * `signInLayout: standalone`): the same theme, page ground, colour scheme and
+ * type as the shell, without its header and menu. The shell's theme switch is
+ * what stamps the stored light/dark choice on the document, so this frame
+ * applies it too — a visitor in dark mode does not get a white sign-in page.
+ */
+import { useEffect, useState } from "react";
+import type { ReactElement } from "react";
+import { Layout } from "antd";
+import { Outlet } from "react-router";
+import { readStoredThemePreference, useThemePreference } from "@stapel/shell-react/theme";
+import type { ThemePreference } from "@stapel/shell-react/theme";
+import { SkinTheme } from "@stapel/tokens-antd/skin";
+
+function StoredThemeApplier({ preference }: { readonly preference: ThemePreference }): null {
+  useThemePreference(preference);
+  return null;
+}
+
+export function StandaloneFrame(): ReactElement {
+  const [preference, setPreference] = useState<ThemePreference | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readStoredThemePreference().then((stored) => {
+      if (live) setPreference(stored);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <SkinTheme surface="base" style={{ minHeight: "100vh" }}>
+      {preference !== null && <StoredThemeApplier preference={preference} />}
+      <Layout style={{ minHeight: "100vh", background: "transparent", justifyContent: "center" }}>
+        <Outlet />
+      </Layout>
+    </SkinTheme>
+  );
+}
 '''
 
 
@@ -4801,9 +4989,15 @@ describe("nav gate", () => {
     return text
 
 
-def render_shell_test_tsx(*, has_modules: bool, sign_in_path: str | None, shell_testid: str) -> str:
+def render_shell_test_tsx(*, has_modules: bool, sign_in_path: str | None, shell_testid: str,
+                          standalone_sign_in: bool = False) -> str:
     """G1 (every leaf route under the shell layout) and the anonymous home
-    check (the shell and, when the product has accounts, a sign-in entry)."""
+    check (the shell and, when the product has accounts, a sign-in entry).
+    ``standalone_sign_in``: the member area is the product and sign-in is a
+    page of its own, so an anonymous visitor at `/` lands on that page, with
+    no chrome around it."""
+    if standalone_sign_in:
+        return _render_standalone_sign_in_test(has_modules=has_modules, shell_testid=shell_testid)
     modules_import = (
         '    const { ModulesProvider } = await import("../modules.js");\n' if has_modules else "")
     app_open = "      <ModulesProvider>\n        " if has_modules else "      "
@@ -4902,6 +5096,20 @@ describe("shell layout", () => {{
 """
 
 
+def _render_standalone_sign_in_test(*, has_modules: bool, shell_testid: str) -> str:
+    text = render_shell_test_tsx(has_modules=has_modules, sign_in_path=None, shell_testid=shell_testid)
+    text = text.replace(
+        "renders the shell for an anonymous visitor at /",
+        "sends an anonymous visitor at / to the sign-in page, outside the shell")
+    text = text.replace(
+        f"    expect(container.querySelector('[data-testid=\"{shell_testid}\"]')).not.toBeNull();\n",
+        f"    expect(container.querySelector('[data-testid=\"{shell_testid}\"]')).toBeNull();\n"
+        "    expect(container.querySelector('[data-testid=\"auth-panel\"]')).not.toBeNull();\n")
+    text = text.replace(" *  An anonymous visitor at `/` sees the shell.",
+                        " *  An anonymous visitor at `/` lands on sign-in, a page of its own.")
+    return text
+
+
 SHELL_LINT_TEST_TS = """\
 /**
  * GENERATED — the shell lint: a page renders inside the shell layout, never
@@ -4924,6 +5132,8 @@ const sources = import.meta.glob("../**/*.tsx", {
 }) as Record<string, string>;
 
 const OWN = new Set(["../routes.tsx", "../main.tsx"]);
+// The frame of a page drawn outside the chrome (sign-in, `signInLayout: standalone`).
+const FRAMES = new Set(["../StandaloneFrame.tsx"]);
 const ROUTER = /createBrowserRouter|createMemoryRouter|createHashRouter|<BrowserRouter\\b|<HashRouter\\b|<Routes\\b|<RouterProvider\\b/;
 const FRAME = /min-?[hH]eight:\\s*["']?100vh|<header\\b|<nav\\b/;
 
@@ -4942,7 +5152,7 @@ describe("shell lint", () => {
 
   it("keeps every page inside the shell's frame", () => {
     const offenders = Object.entries(sources)
-      .filter(([file]) => !isTest(file) && !OWN.has(file))
+      .filter(([file]) => !isTest(file) && !OWN.has(file) && !FRAMES.has(file))
       .filter(([, text]) => FRAME.test(text))
       .map(([file]) => file);
     expect(offenders).toEqual([]);

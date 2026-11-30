@@ -163,7 +163,7 @@ class ReactEmitter:
         write("tsconfig.json", F.TSCONFIG_JSON_WITH_JSON_MODULE)
         write("tsconfig.node.json", F.TSCONFIG_NODE_JSON)
         write("vite.config.ts", r(F.VITE_CONFIG_TS))
-        write("index.html", r(F.INDEX_HTML))
+        write("index.html", r(F.INDEX_HTML).replace('<html lang="en">', f'<html lang="{comp.locale}">', 1))
 
         if storefront:
             mounts = F.public_mount_plan(route_plan, {}, pairs=pair_keys,
@@ -174,6 +174,7 @@ class ReactEmitter:
         write("src/modules.tsx", F.render_modules_tsx(
             react_entries, has_cdn=has_cdn, shell_react=True, container_i18n=True,
             auto_anonymous_actions=comp.auto_anonymous_actions, app_labels=True,
+            locale=comp.locale,
         ))
         # The project's own label texts: the JSON is the project's (written
         # once), the registration is generated.
@@ -253,9 +254,13 @@ class ReactEmitter:
                 route_plan, auth_wired=auth_wired, want_landing=bool(want_landing),
                 app_route_present=app_route_present, has_cdn=has_cdn, pairs=pair_keys,
                 not_found=True, home=home,
+                sign_in_layout=nav.resolved.get("signInLayout") or "shell",
             ))
             if auth_wired:
                 write("src/ProtectedRoute.tsx", F.PROTECTED_ROUTE_TSX)
+                write("src/SignedInRedirect.tsx", F.SIGNED_IN_REDIRECT_TSX)
+                if (nav.resolved.get("signInLayout") or "shell") == "standalone":
+                    write("src/StandaloneFrame.tsx", F.STANDALONE_FRAME_TSX)
             if app_route_present:
                 shell.reach.setdefault("/app", "section")
                 nav.resolved["reach"] = dict(sorted(shell.reach.items()))
@@ -263,7 +268,7 @@ class ReactEmitter:
         if mounts["pages"] or mounts["needs_placeholder"] or shell.app_entries:
             write("src/NavPlaceholder.tsx", F.NAV_PLACEHOLDER_TSX)
         write("src/i18n/keys.ts", F.render_storefront_i18n_ts(
-            "en", title=comp.title, pitch=comp.pitch))
+            comp.locale, title=comp.title, pitch=comp.pitch))
         for rel, content in mounts["pages"].items():
             files[f"{ROOT}/{rel}"] = content
         if want_landing:
@@ -279,6 +284,8 @@ class ReactEmitter:
         write("src/__tests__/shell.test.tsx", F.render_shell_test_tsx(
             has_modules=True, sign_in_path=shell.sign_in_path,
             shell_testid="public-shell" if shell.shape == "storefront" else "app-shell",
+            standalone_sign_in=(auth_wired and shell.shape != "storefront"
+                                and nav.resolved.get("signInLayout") == "standalone"),
         ))
         write("src/__tests__/shell-lint.test.ts", F.SHELL_LINT_TEST_TS)
         write("src/__tests__/generated.test.ts", F.render_generated_hash_test_ts(

@@ -153,6 +153,9 @@ PENDING_EMBED_ENTRY: dict[str, str] = {
     "search.results": "search.box (the header search field, @stapel/search-react, slice R5)",
 }
 
+#: `signInLayout`: sign-in on its own full-screen page, or inside the chrome.
+SIGN_IN_LAYOUTS = ("standalone", "shell")
+
 PRESETS: dict[str, dict] = {
     "shop": {
         "titleKey": "nav.preset.shop.title", "summaryKey": "nav.preset.shop.summary",
@@ -341,6 +344,10 @@ def navigation_schema() -> dict:
                                      "wall": {"$ref": "#/$defs/ids"},
                                      "hide": {"$ref": "#/$defs/ids"}}},
             "secondary": {"enum": ["auto", "breadcrumbs", "none"]},
+            # Where sign-in is drawn: a full-screen page of its own, or inside
+            # the chrome. Default: standalone under an app header (the member
+            # area is the product), shell under a storefront header.
+            "signInLayout": {"enum": list(SIGN_IN_LAYOUTS)},
             "platforms": {
                 "type": "object", "additionalProperties": False,
                 "properties": {p: {"$ref": "#/$defs/override"} for p in ("react", "kmp")},
@@ -460,6 +467,8 @@ def validate_block(block: Any) -> dict:
         both = set(guest.get("wall", ())) & set(guest.get("hide", ()))
         if both:
             raise _schema_error(".guest", f"{', '.join(sorted(both))} is both walled and hidden")
+    if block.get("signInLayout", "standalone") not in SIGN_IN_LAYOUTS:
+        raise _schema_error(".signInLayout", " or ".join(SIGN_IN_LAYOUTS))
     if block.get("secondary", "auto") not in ("auto", "breadcrumbs", "none"):
         raise _schema_error(".secondary", "auto, breadcrumbs or none")
     platforms = block.get("platforms")
@@ -728,7 +737,7 @@ def effective(block: dict, platform: str, default: str) -> tuple[dict, Optional[
     eff = merge_blocks(_preset_platform(base_id, platform),
                        {k: v for k, v in block.items()
                         if k in ("header", "primary", "slots", "destinations", "guest",
-                                 "secondary")})
+                                 "secondary", "signInLayout")})
     override = (block.get("platforms") or {}).get(platform)
     if override:
         eff = merge_blocks(eff, override)
@@ -1064,6 +1073,7 @@ def plan_platform(  # noqa: C901
             "own page(s) with no binding: " + ", ".join(pending)
             + " — add each to src/app.pages.ts (APP_PAGES)")
 
+    sign_in_layout = eff.get("signInLayout") or ("shell" if header == "storefront" else "standalone")
     resolved = {
         "platform": platform,
         "preset": preset,
@@ -1080,7 +1090,9 @@ def plan_platform(  # noqa: C901
         "slots": resolved_slots,
         "home": home_id,
         "signIn": sign_in_id if has_sign_in else None,
-        "bare": [],
+        "signInLayout": sign_in_layout,
+        # Routes drawn outside the chrome: sign-in on a page of its own.
+        "bare": ["/login"] if has_sign_in and sign_in_layout == "standalone" else [],
         "pending": pending,
         "notes": list(notes),
     }
