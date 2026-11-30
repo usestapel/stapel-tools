@@ -1,6 +1,6 @@
 {
  ".dockerignore": "44197a05c2f4fab8578ebf36c0ef149aead66c1d4e36e766838171c0cd1c23a5",
- ".gitignore": "28c5cefa5ad87f7116a693595c9cdae71e79d5f150f5dc23647b0ffce670fd88",
+ ".gitignore": "cbb1e4c21f03a3b87d8ca6addbec7bf167e80549478c1fa47b875adf8dddb857",
  "Dockerfile": "57b25c8a94b280e7d88a5d7829908851a2fe4616d88d957aef53aec05fead970",
  "README.md": "07007a439b3f88433dfdc4e1cdbd2cfd6a365960fbae55f67a75aa50f02b1854",
  "eslint.config.js": "dca7c71af28cf1a0767ed50fd10c3e71444d2ac8ced9cb0925d064e511683478",

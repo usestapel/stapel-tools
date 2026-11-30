@@ -83,6 +83,9 @@ def _load_vendored() -> dict:
 
 
 _TEMPLATES = _load_templates()
+#: The vendored stapel-kmp pin (``vendored/pin.json``), read at import like the
+#: templates: plan() opens no file. `make stapel-local` publishes this commit.
+_PIN = json.loads(resources.files(__package__).joinpath("vendored/pin.json").read_text(encoding="utf-8"))
 _VENDORED = _load_vendored()
 
 
@@ -667,7 +670,9 @@ class KmpEmitter:
             + "".join(f", '--exclude', '{x}'" for x in exclude)
             + "])\"\n"
             for m, prefix, backend_dir, exclude in custom)
-        write("Makefile", "PYTHON ?= python\n" + _render("Makefile", {**ctx, "CONTRACT_RECIPES": recipes}))
+        write("Makefile", "PYTHON ?= python\n" + _render("Makefile", {
+            **ctx, "CONTRACT_RECIPES": recipes,
+            "KMP_REPO": _PIN["repository"] + ".git", "KMP_COMMIT": _PIN["commit"]}))
         write("contracts/.gitkeep", "")
         write("stapel.composition.json", json.dumps(composition, indent=2) + "\n")
         write("stapel.theme.json", comp.theme_json)
@@ -1184,6 +1189,8 @@ def _readme(ctx: dict, composition: dict, well_known_dir: str, serve: bool, dev_
         "## Run",
         "",
         "```sh",
+        *(["make stapel-local              # once: the pinned stapel-kmp into mavenLocal (not on Maven Central yet)"]
+          if ctx.get("REPO") == "local" else []),
         "make check                     # every proof gate this machine can run (PASS / FAIL / NOT RUN)",
         f"make walk WALK_BASE_URL=http://127.0.0.1:{dev_port}/   # + the sign-in walk against the backend",
         "./gradlew :desktopApp:run      # desktop",

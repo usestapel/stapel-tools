@@ -1,7 +1,7 @@
 {
  "mobile/.gitignore": "34deccf53fa66b2aa8f6cd186ea17d3984b64ec373c11a1f925fe432bf72114e",
- "mobile/Makefile": "0118c1d6b2a37022e436c54fb893e6eee74cca1752baa2cf2b2922c42effffb7",
- "mobile/README.md": "a704236a72c145bb4dab1e9db1f7d72e73aa8f25e29a26e6ee9e0d96deeda7ac",
+ "mobile/Makefile": "792715965392d4270f2c4b8527f02a8ea336af2e3e93d8574834f71ec695c739",
+ "mobile/README.md": "37f0a8e810c10817dbc6c69f0709fd72d88c64c50ddc27d8c839a0d63dbffc2a",
  "mobile/androidApp/build.gradle.kts": "4a531529fdccd93549ae5fd2f390a0c12fc890a88b9e4763e422995760aafcf1",
  "mobile/androidApp/src/main/AndroidManifest.xml": "a0ece2e313950e885b9d7c4beafaf51dbbe74f69f181ffa445558354d2c6a73e",
  "mobile/androidApp/src/main/kotlin/golden/android/MainActivity.kt": "601edc798f83a2704cb589c31d91cc75203cb8df8026b5d0abc4e9aa25ebdf05",

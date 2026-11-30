@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.88.1] — 2026-11-30
+
+0.88.0 was tagged but never published: its CI ran the generated project's
+stand compose without `STAPEL_ENV_FILE` and the new guard refused it, as
+designed. 0.88.1 carries everything in 0.88.0 plus:
+
+- **CI and the printed hints run a stand as `deploy.sh` does.** The stand
+  `config` step exports `STAPEL_ENV_FILE`; `create-project` prints the local
+  command and `deploy/deploy.sh .env` instead of a bare `docker compose up`;
+  the microservices README and the monitoring overlay say the same.
+- **A clean KMP checkout builds.** With `--mobile-maven-repo local` the mobile
+  project's `make stapel-local` clones stapel-kmp at the vendored pin and runs
+  `publishToMavenLocal` (`MAVEN_REPO_LOCAL=<dir>` for another directory); the
+  README lists it first. stapel-kmp is not on Maven Central yet, and the build
+  resolved it from whatever the author's `~/.m2` held.
+- **`.pnpm-store/` in the frontend `.gitignore`.** The local stack's pnpm
+  writes its store at the root of the bind mount.
+
 ## [0.88.0] — 2026-11-30
 
 A scaffolded recordings project accepts an upload out of the box. Found on a

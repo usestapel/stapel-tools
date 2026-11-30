@@ -2689,7 +2689,7 @@ def _create_microservices(project_dir: Path, ctx: dict, broker: str, task_broker
     _write(project_dir / "README.md", ROOT_README_MD.format(
         title=ctx["title"],
         slug_dir=ctx["name"],
-        dev_cmd="docker compose up",
+        dev_cmd="STAPEL_ENV_FILE=.env docker compose --env-file .env up",
         compose_summary="multiple Django backend services behind nginx",
         dev_note=(
             "Add services with `stapel-new-service <name> --prefix svc-`, "
@@ -3631,9 +3631,10 @@ def create_project(
                                   "python manage.py runserver"]))
     else:
         print("  cd", project_dir)
-        print("  # .env already created with generated secrets (SECRET_KEY, "
+        print("  docker compose -f docker-compose.local.yml --env-file .env.local up -d   # this machine")
+        print("  # a stand: .env was created with generated secrets (SECRET_KEY, "
               "JWT_SECRET_KEY, POSTGRES_PASSWORD) — review, then:")
-        print("  docker compose up -d")
+        print("  deploy/deploy.sh .env")
 
 
 ROOT_COMPOSITION = "stapel.composition.json"

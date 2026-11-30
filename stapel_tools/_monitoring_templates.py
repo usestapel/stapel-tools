@@ -387,7 +387,7 @@ MONITORING_COMPOSE_YML = """\
 # service-configs/grafana/provisioning/alerting/ are read by the Grafana here;
 # without this file they are provisioning nobody loads.
 #
-#   docker compose --env-file .env -f docker-compose.yml \\
+#   STAPEL_ENV_FILE=.env docker compose --env-file .env -f docker-compose.yml \\
 #                  -f docker-compose.monitoring.yml up -d
 #
 # Set GRAFANA_ADMIN_PASSWORD in the env file. Nothing is published except

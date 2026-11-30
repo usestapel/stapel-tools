@@ -112,3 +112,23 @@ def test_monolith_writes_config_scopes(tmp_path):
     assert "class ChatScopeProvider(WorkspaceScope, _ChatScope)" in scopes.read_text()
     base = (proj / "svc-app" / "config" / "settings" / "base.py").read_text()
     assert '"SCOPE_PROVIDER": "config.scopes.ChatScopeProvider"' in base
+
+
+def test_kmp_local_repo_has_a_reproducible_bootstrap(tmp_path):
+    """`stapel.repo=local` resolved stapel-kmp from whoever's ~/.m2 had it; the
+    project now publishes the pinned train there itself (`make stapel-local`)."""
+    from stapel_tools.composition.kmp.vendor import load_pin
+
+    create_project(
+        name="app", project_type="monolith", title="App", url="https://x.dev",
+        company_name="X", company_email="x@x.dev", modules=["core", "auth"],
+        output_dir=tmp_path, use_submodules=False, init_git=False,
+        mobile="kmp", mobile_maven_repo="local", mobile_id="dev.x.app", mobile_offline=True,
+    )
+    mobile = next(p.parent for p in tmp_path.rglob("stapel.composition.json")
+                  if (p.parent / "settings.gradle.kts").exists())
+    make = (mobile / "Makefile").read_text()
+    pin = load_pin()
+    assert f"STAPEL_KMP_REF ?= {pin['commit']}" in make
+    assert "publishToMavenLocal" in make and "stapel-local:" in make
+    assert "make stapel-local" in (mobile / "README.md").read_text()

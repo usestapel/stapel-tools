@@ -1859,6 +1859,8 @@ export function AdminGate({ children }: { children: ReactNode }): ReactElement {
 
 GITIGNORE = """\
 node_modules/
+# pnpm puts its store at the root of the local stack's bind mount.
+.pnpm-store/
 dist/
 .env
 .env.local

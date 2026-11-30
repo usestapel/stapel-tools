@@ -319,7 +319,8 @@ jobs:
         working-directory: ${{ runner.temp }}/e2e
         run: |
           docker compose -f docker-compose.local.yml --env-file .env.local config -q
-          docker compose --env-file .env config -q
+          # A stand runs as deploy/deploy.sh does: the env file names itself.
+          STAPEL_ENV_FILE=.env docker compose --env-file .env config -q
           # Lightest live circuit: nginx (+ its only dependency, the Vite
           # container). Proves the envsubst template renders, nginx STARTS
           # without the backend (deferred upstream resolution), and the
