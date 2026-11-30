@@ -406,8 +406,9 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
             "profiles.public": ("PublicProfilePage", "default"),
         },
     ),
-    # npm view @stapel/recordings-react version -> 0.12.0 (2026-11-29): the
-    # uploader reads upload-limits.ownership (no workspace under "user").
+    # npm view @stapel/recordings-react version -> 0.13.0 (2026-11-30): the
+    # uploader reads upload-limits.ownership (no workspace under "user"); the
+    # detail pane reads GET recordings/capabilities (stapel-recordings 0.47).
     #
     # `share.view` is the fleet's second public-surface screen carried by
     # an otherwise member-only pair: a share link is opened by someone
@@ -422,7 +423,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # was unreachable in every generated container.
     "recordings": ReactBinding(
         package="@stapel/recordings-react",
-        version="0.12.0",
+        version="0.13.0",
         provider="RecordingsProvider",
         create_runtime="createRecordingsRuntime",
         register_i18n="registerRecordingsI18n",

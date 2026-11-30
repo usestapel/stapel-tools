@@ -23,6 +23,8 @@ already signed in got the form again, and `/app` was an empty frame.
   the safe `?next=` (or `/app`). The auth panel only left after a sign-in
   that happened while it was open.
 - **`/app` opens the first member destination** instead of an empty frame.
+- Pins: stapel-recordings 0.47.0 and @stapel/recordings-react 0.13.0
+  (`GET recordings/capabilities`), released while this was in CI.
 
 ## [0.88.2] — 2026-11-30
 
