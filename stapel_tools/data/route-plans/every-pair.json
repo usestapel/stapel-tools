@@ -22,7 +22,8 @@
     "search",
     "video",
     "vocabularies",
-    "workspaces"
+    "workspaces",
+    "orders"
   ],
   "authWired": true,
   "absoluteRoutes": [
@@ -78,6 +79,24 @@
       "id": "listings.compose",
       "path": "/new",
       "brick": "listings",
+      "containerRoot": false
+    },
+    {
+      "id": "orders.cart",
+      "path": "/cart",
+      "brick": "orders",
+      "containerRoot": false
+    },
+    {
+      "id": "orders.checkout",
+      "path": "/checkout",
+      "brick": "orders",
+      "containerRoot": false
+    },
+    {
+      "id": "orders.detail",
+      "path": "/orders/:id",
+      "brick": "orders",
       "containerRoot": false
     },
     {
@@ -248,6 +267,12 @@
       "id": "account.language",
       "path": "account/language",
       "brick": "translate",
+      "containerRoot": false
+    },
+    {
+      "id": "orders.mine",
+      "path": "account/orders",
+      "brick": "orders",
       "containerRoot": false
     },
     {

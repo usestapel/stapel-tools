@@ -392,17 +392,13 @@ def test_four_guarantees_of_any_default():
             assert resolved["signIn"] == "auth.login"                 # sign-in
 
 
-def test_orders_is_pending_until_npm_serves_it():
+def test_orders_installs_now_that_npm_serves_it():
     from stapel_tools.create_project import FRONTEND_REACT_LIBS, pending_react_pairs
 
-    assert FRONTEND_REACT_LIBS["orders"]["released"] is False
-    assert pending_react_pairs(["auth", "orders"]) == ["orders"]
+    assert FRONTEND_REACT_LIBS["orders"].get("released", True) is True
+    assert pending_react_pairs(["auth", "orders"]) == []
     comp = _comp(["shop", "orders"])
-    entries = react_entries(comp.modules)
-    assert "orders" not in {e["key"] for e in entries}
-    resolved = plan_react_shell(comp, entries).resolved
-    assert any(p.startswith("orders: @stapel/orders-react is not on npm") for p in
-               resolved["pending"])
+    assert "orders" in {e["key"] for e in react_entries(comp.modules)}
 
 
 def test_orders_binding_mounts_once_released(monkeypatch):

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.88.2] — 2026-11-30
+
+0.88.1 was tagged but never published: `@stapel/orders-react` 0.3.0 reached
+npm during its CI run and the unreleased-pairs gate called the binding stale.
+
+- **orders installs.** The binding is `@stapel/orders-react` 0.3.0, released;
+  a selection that names orders gets the cart, checkout and order history.
+  The storefront presets stay cart-free (`--modules shop orders` adds it), so
+  the shop preset's pending note is gone rather than turned into a member.
+
 ## [0.88.1] — 2026-11-30
 
 0.88.0 was tagged but never published: its CI ran the generated project's

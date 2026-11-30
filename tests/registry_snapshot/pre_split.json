@@ -4857,15 +4857,7 @@
       ],
       [
        "version",
-       "0.2.0"
-      ],
-      [
-       "released",
-       false
-      ],
-      [
-       "commit",
-       "6f7cd6c8a551c627a7c415324ccdb78bf5a393e5"
+       "0.3.0"
       ],
       [
        "provider",
@@ -5828,12 +5820,7 @@
       [
        "pending",
        {
-        "__dict__": [
-         [
-          "orders",
-          "the cart, checkout and order history: the binding is written (@stapel/orders-react 0.2.0) and installs the day npm serves the package; until then cart, checkout and history are the project's own pages, mounted inside the shell through stapel.app-nav.json"
-         ]
-        ]
+        "__dict__": []
        }
       ],
       [

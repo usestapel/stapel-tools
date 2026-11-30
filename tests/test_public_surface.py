@@ -798,8 +798,10 @@ class TestTheThreeNewPairsInAStorefront:
         for key in ("geo", "moderation", "currencies"):
             assert key in composite_pairs("classified")
         assert FRONTEND_COMPOSITES["classified"]["pending"] == {}
-        # orders: registered, not on npm yet (FRONTEND_REACT_LIBS released: False).
-        assert set(FRONTEND_COMPOSITES["shop"]["pending"]) == {"orders"}
+        # orders: on npm since @stapel/orders-react 0.3.0, installed when the
+        # selection names it; the storefront alone stays cart-free.
+        assert FRONTEND_COMPOSITES["shop"]["pending"] == {}
+        assert "orders" not in composite_pairs("shop")
 
     def test_the_moderation_screens_are_routed_not_placeheld(self):
         files = _plan(pairs=[*STOREFRONT_PAIRS, "moderation"])["files"]

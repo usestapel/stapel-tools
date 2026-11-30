@@ -817,14 +817,10 @@ FRONTEND_COMPOSITES: dict[str, dict] = {
             "search",
             "vocabularies",
         ],
-        "pending": {
-            "orders": (
-                "the cart, checkout and order history: the binding is written "
-                "(@stapel/orders-react 0.2.0) and installs the day npm serves the "
-                "package; until then cart, checkout and history are the project's "
-                "own pages, mounted inside the shell through stapel.app-nav.json"
-            ),
-        },
+        # orders is not a member: a storefront stays cart-free until the
+        # selection names orders (`--modules shop orders`), which installs
+        # @stapel/orders-react with it.
+        "pending": {},
         "why": {
             "auth": "a storefront always generates sign-in",
             "currencies": (

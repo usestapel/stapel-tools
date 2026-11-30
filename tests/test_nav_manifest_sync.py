@@ -649,13 +649,15 @@ def test_an_unreleased_pin_the_checkout_does_not_have_fails(gate, tmp_path, monk
 
 
 def test_every_unreleased_binding_a_published_commit_carries_is_pinned_by_full_sha():
-    """orders-react is on stapel-react main; feed/reservations are in no
-    published commit and have nothing to pin yet."""
+    """An unreleased binding names its stapel-react commit by full sha (or none,
+    while no published commit carries it); a released one names none."""
     import re
 
     from stapel_tools.composition.react.bindings import REACT_BINDINGS
 
-    assert re.fullmatch(r"[0-9a-f]{40}", REACT_BINDINGS["orders"].source_commit or "")
+    for key, binding in REACT_BINDINGS.items():
+        if not binding.released and binding.source_commit is not None:
+            assert re.fullmatch(r"[0-9a-f]{40}", binding.source_commit), key
     for key, binding in REACT_BINDINGS.items():
         if binding.released:
             assert binding.source_commit is None, key
