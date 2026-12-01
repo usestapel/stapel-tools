@@ -67,8 +67,8 @@ PACKAGE_JSON = """\
   "type": "module",
   "packageManager": "pnpm@{{PNPM_VERSION}}",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "stapel-tokens --theme ./stapel.theme.json --out ./src/stapel-tokens --targets core && vite",
+    "build": "stapel-tokens --theme ./stapel.theme.json --out ./src/stapel-tokens --targets core && tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run --passWithNoTests",
@@ -226,6 +226,7 @@ INDEX_HTML = """\
 MAIN_TSX = """\
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "./stapel-tokens/tokens.css";
 import App from "./App.js";
 
 createRoot(document.getElementById("root")!).render(
@@ -259,6 +260,7 @@ def render_main_tsx(*, routing_active: bool, has_modules: bool) -> str:
         'import { StrictMode } from "react";',
         'import { createRoot } from "react-dom/client";',
         'import { RouterProvider } from "react-router";',
+        'import "./stapel-tokens/tokens.css";',
         'import { router } from "./routes.js";',
     ]
     if has_modules:
@@ -3935,6 +3937,7 @@ PUBLIC_MAIN_TSX = '''\
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
+import "./stapel-tokens/tokens.css";
 import { ModulesProvider } from "./modules.js";
 import { router } from "./routes.js";
 
@@ -4218,6 +4221,12 @@ PUBLIC_DEV_DEPS = {
 }
 
 
+
+# main.tsx imports the generated tokens.css, so dev and build regenerate it
+# first: a fresh checkout cannot start without the --stapel-* properties.
+_GEN_TOKENS = "stapel-tokens --theme ./stapel.theme.json --out ./src/stapel-tokens --targets core"
+
+
 def render_public_package_json(
     entries: list[dict],
     *,
@@ -4250,19 +4259,13 @@ def render_public_package_json(
         "version": "0.0.0",
         "type": "module",
         "scripts": {
-            "dev": "vite",
-            "build": "tsc --noEmit && vite build",
+            "dev": f"{_GEN_TOKENS} && vite",
+            "build": f"{_GEN_TOKENS} && tsc --noEmit && vite build",
             "preview": "vite preview",
             "lint": "eslint .",
             "test": "vitest run --passWithNoTests",
-            "gen:tokens": (
-                "stapel-tokens --theme ./stapel.theme.json "
-                "--out ./src/stapel-tokens --targets core"
-            ),
-            "gen:tokens:check": (
-                "stapel-tokens --theme ./stapel.theme.json "
-                "--out ./src/stapel-tokens --targets core --check"
-            ),
+            "gen:tokens": _GEN_TOKENS,
+            "gen:tokens:check": f"{_GEN_TOKENS} --check",
         },
         "dependencies": dict(sorted(deps.items())),
         "devDependencies": dict(sorted(PUBLIC_DEV_DEPS.items())),

@@ -474,7 +474,9 @@ the wiring step, and it is a LIST, not an open field:
    category strip, account menu, footer;
 3. the two composite pages, `/` and `/account` — each is currently a page that
    says what belongs there;
-4. theme values in `stapel.theme.json`, then `npm run gen:tokens`;
+4. theme values in `stapel.theme.json`, then `npm run gen:tokens` (`src/main.tsx`
+   imports the generated `src/stapel-tokens/tokens.css`; a repo that kept its
+   own `package.json` needs the `gen:tokens` script before `dev`/`build`);
 5. cross-pair navigation as `<Link>`s, never `window.location`;
 6. the action gates for an anonymous visitor — a named reason and a sign-in
    CTA carrying `?next=`, never a hidden button.

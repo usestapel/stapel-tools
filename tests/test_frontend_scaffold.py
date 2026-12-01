@@ -2077,3 +2077,39 @@ class TestDevSettingsSatisfyCoreConfigCheck:
 
         assert os.environ["SECRET_KEY"] == "exported"
         assert os.environ["JWT_SECRET_KEY"] == "exported"
+
+
+class TestTokensCssWired:
+    """Every scaffolded SPA loads the generated --stapel-* properties; without
+    the import every cssVar() resolves to nothing and colours inherit silently."""
+
+    IMPORT = 'import "./stapel-tokens/tokens.css";'
+
+    def test_every_main_tsx_imports_tokens_css(self):
+        from stapel_tools import _frontend_templates as F
+
+        variants = [
+            F.MAIN_TSX,
+            F.PUBLIC_MAIN_TSX,
+            F.render_main_tsx(routing_active=False, has_modules=False),
+            F.render_main_tsx(routing_active=True, has_modules=False),
+            F.render_main_tsx(routing_active=True, has_modules=True),
+        ]
+        for text in variants:
+            assert self.IMPORT in text
+
+    def test_dev_and_build_generate_tokens_first(self):
+        import json
+
+        from stapel_tools import _frontend_templates as F
+
+        pkg = json.loads(F.render_public_package_json(
+            [], name="x", core_version="0.1.0", query_version="0.1.0",
+            antd_version="5.0.0", tokens_antd_version="0.1.0",
+            shell_version="0.1.0", router_version="7.0.0"))
+        for scripts in (json.loads(F.PACKAGE_JSON.replace("{{SLUG}}", "x")
+                                   .replace("{{PNPM_VERSION}}", "9.0.0"))["scripts"],
+                        pkg["scripts"]):
+            gen = scripts["gen:tokens"]
+            assert scripts["dev"].startswith(gen + " && ")
+            assert scripts["build"].startswith(gen + " && ")

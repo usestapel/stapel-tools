@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.89.1] — 2026-12-01
+
+Found on a scaffolded stand: the generated SPA never loaded its token CSS, so
+there were no `--stapel-*` custom properties and every `cssVar()` (the app's
+and the pairs') resolved to nothing — colours silently inherited.
+
+- **Every generated `src/main.tsx` imports `./stapel-tokens/tokens.css`**
+  (the clean shell, the routed shell and the public container). A missing
+  file is now a build error, not a colourless page.
+- **`dev` and `build` run the `stapel-tokens` generator first**, so a fresh
+  checkout and the Docker build produce `src/stapel-tokens/tokens.css`
+  without a manual step. `gen:tokens`/`gen:tokens:check` are unchanged.
+- `frontend-repo-init` notes that a repo keeping its own `package.json` needs
+  the `gen:tokens` script before `dev`/`build`.
+
 ## [0.89.0] — 2026-11-30
 
 Found on a freshly scaffolded Russian product: it spoke English, its sign-in
