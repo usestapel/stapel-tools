@@ -503,6 +503,12 @@ class ChatScopeProvider(WorkspaceScope, _ChatScope):
 
     def can_moderate(self, user, scope_key):
         return self.grants(user, scope_key, "chat.moderate")
+
+    def scope_members(self, user_ids, scope_key):
+        return self.members_among(user_ids, scope_key)
+
+    def capability_holders(self, user_ids, scope_key, capability):
+        return self.holders_among(user_ids, scope_key, capability)
 ''',
     "tasks": '''
 

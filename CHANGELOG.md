@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.89.5] — 2026-12-02
+
+- **Pins:** stapel-core 0.99.5 → 0.100.0 (renders `>=0.100.0,<0.101`;
+  delegated tokens stay off unless a service sets `STAPEL_DELEGATION`,
+  shadow-row conflicts default to `keep_both`, new boot checks only refuse a
+  key the scaffold does not set; the siblings released alongside floor on
+  0.100.0). stapel-workspaces 0.41.0 → 0.42.0 (batch membership answers,
+  per-workspace connectors switch, reads under a delegated token write
+  nothing; additive, no migration, no generated setting changes).
+- **`config/scopes.py` answers chat's fan-out in one query.** The generated
+  chat provider maps `scope_members` → `members_among` and
+  `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a
+  message fanning out to a room costs one membership query, not one per
+  participant.
+
 ## [0.89.4] — 2026-12-02
 
 - **Pins:** stapel-notifications 0.31.1 → 0.32.0 (categories and

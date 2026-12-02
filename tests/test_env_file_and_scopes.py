@@ -154,6 +154,49 @@ def test_chat_provider_answers_capability_questions_from_the_workspace(monkeypat
                      ("u2", "w2", "chat.moderate")]
 
 
+def test_chat_provider_answers_fan_out_in_one_batch(monkeypatch):
+    """chat asks ``scope_members`` / ``capability_holders`` when a message
+    fans out; chat's base loops the single questions (a query per user). The
+    generated provider hands the whole id set to the workspace's batch forms
+    (stapel-workspaces 0.42 ``members_among`` / ``holders_among``)."""
+    import sys
+    import types
+
+    asked = []
+
+    class WorkspaceScope:
+        def members_among(self, user_ids, workspace_id):
+            asked.append(("members", list(user_ids), workspace_id))
+            return {u for u in user_ids if u != "out"}
+
+        def holders_among(self, user_ids, workspace_id, capability):
+            asked.append(("holders", list(user_ids), workspace_id, capability))
+            return {u for u in user_ids if u == "mod"}
+
+    class ChatBase:
+        def scope_members(self, user_ids, scope_key):
+            raise AssertionError("the looping base must not be reached")
+
+        def capability_holders(self, user_ids, scope_key, capability):
+            raise AssertionError("the looping base must not be reached")
+
+    ws = types.ModuleType("stapel_workspaces.scope")
+    ws.WorkspaceScope = WorkspaceScope
+    chat = types.ModuleType("stapel_chat.scope")
+    chat.ScopeProvider = ChatBase
+    monkeypatch.setitem(sys.modules, "stapel_workspaces.scope", ws)
+    monkeypatch.setitem(sys.modules, "stapel_chat.scope", chat)
+
+    namespace = {}
+    exec(compile(scopes_py(["workspaces", "chat"]), "scopes.py", "exec"), namespace)
+    provider = namespace["ChatScopeProvider"]()
+
+    assert provider.scope_members(["a", "out", "b"], "w1") == {"a", "b"}
+    assert provider.capability_holders(["a", "mod"], "w1", "chat.moderate") == {"mod"}
+    assert asked == [("members", ["a", "out", "b"], "w1"),
+                     ("holders", ["a", "mod"], "w1", "chat.moderate")]
+
+
 @pytest.mark.parametrize("libs",[["chat"], ["tasks"], ["chat", "tasks", "video"]])
 def test_config_scopes_passes_the_projects_own_ruff(tmp_path, libs):
     """The generated service runs `ruff check .` (isort included) as a gate:

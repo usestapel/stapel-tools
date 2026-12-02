@@ -70,9 +70,12 @@ STAPEL_LIBS = {
         # what lets --auth-kinds close the kinds it leaves out. 0.99.0:
         # declared error params (errors.json param_types) and the reworded-key
         # stale gate at generate_error_keys. 0.99.3: examples on the paginator
-        # envelopes (the contract profile-1 golden follows it).
-        "pin": "0.99.5",
-        "ahead_of_pypi": False,  # PyPI 0.99.5 @ 2026-11-20 (pip index versions)
+        # envelopes (the contract profile-1 golden follows it). 0.100.0:
+        # delegated tokens (off unless STAPEL_DELEGATION opts in), shadow-row
+        # conflicts keep both rows by default; the scaffold sets neither key,
+        # and the bricks it pins floor on 0.100.0.
+        "pin": "0.100.0",
+        "ahead_of_pypi": False,  # PyPI 0.100.0 @ 2026-12-02 (pip index versions)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -153,9 +156,11 @@ STAPEL_LIBS = {
         "description": "Workspaces & multi-tenancy",
         "default": False,
         # 0.41.0: phone invitations, join codes, join requests, access state
-        # (additive, every new key off by default).
-        "pin": "0.41.0",
-        "ahead_of_pypi": False,  # PyPI 0.41.0 @ 2026-12-02 (pip index versions)
+        # (additive, every new key off by default). 0.42.0: batch membership
+        # answers (members_among / holders_among, which config/scopes.py's
+        # chat provider calls), per-workspace connectors switch.
+        "pin": "0.42.0",
+        "ahead_of_pypi": False,  # PyPI 0.42.0 @ 2026-12-02 (pip index versions)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
