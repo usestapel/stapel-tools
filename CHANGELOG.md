@@ -9,6 +9,17 @@
   0.100.0). stapel-workspaces 0.41.0 → 0.42.0 (batch membership answers,
   per-workspace connectors switch, reads under a delegated token write
   nothing; additive, no migration, no generated setting changes).
+  stapel-docs 0.10.2 → 0.11.0 (paging on the document and folder listings:
+  without `limit` the same array plus `X-Docs-Has-More`; delegated
+  read-only guards; one additive migration, two listing indexes; floors
+  stapel-core 0.100.0).
+- **Frontend pins follow the stapel-react train on npm**: `@stapel/core`
+  0.33.0 (`themeBootstrapScript` in `@stapel/core/dom`, additive),
+  `@stapel/eslint-plugin` ^0.18.0 (`tailwind-token-classes` follows class
+  maps; the antd preset the scaffold uses leaves that rule off), and the
+  pairs chat-react 0.24.0 (rooms and moderation of stapel-chat 0.15) and
+  workspaces-react 0.24.0 (membership entry of stapel-workspaces 0.41). The
+  generated nav is unchanged apart from the chat-react version stamp.
 - **`config/scopes.py` answers chat's fan-out in one query.** The generated
   chat provider maps `scope_members` → `members_among` and
   `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a

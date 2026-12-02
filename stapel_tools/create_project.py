@@ -343,8 +343,11 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Workspace documents (folders, revisions, snapshot/CRDT collab)",
         "default": False,
-        "pin": "0.10.2",
-        "ahead_of_pypi": False,  # PyPI 0.10.2 @ 2026-11-20 (pip index versions)
+        # 0.11.0: paging on the document/folder listings (no `limit` keeps
+        # the bare array plus `X-Docs-Has-More`), delegated read-only guards,
+        # one additive migration (listing indexes). Floors stapel-core 0.100.0.
+        "pin": "0.11.0",
+        "ahead_of_pypi": False,  # PyPI 0.11.0 @ 2026-12-02 (pip index versions)
         "http": True,
         "url_prefix": "docs/",
         "requires": [],
@@ -1096,7 +1099,10 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.32.0 (2026-12-02): `npm view @stapel/core version` -> 0.32.0, the minor
     # with the `@stapel/core/dom` entry; `@stapel/shell-react` 0.21.0 and
     # `@stapel/tokens-antd` 0.23.0 both peer `>=0.32.0`.
-    "@stapel/core": "0.32.0",
+    #
+    # 0.33.0 (2026-12-02): `npm view @stapel/core version` -> 0.33.0, additive
+    # (`themeBootstrapScript` in `@stapel/core/dom`).
+    "@stapel/core": "0.33.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has

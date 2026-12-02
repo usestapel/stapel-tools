@@ -201,7 +201,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.23.3",
+        version="0.24.0",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -514,7 +514,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # `shell_provider` around the member shell whenever this pair is in.
     "workspaces": ReactBinding(
         package="@stapel/workspaces-react",
-        version="0.23.1",
+        version="0.24.0",
         provider="WorkspacesProvider",
         create_runtime="createWorkspacesRuntime",
         register_i18n="registerWorkspacesI18n",
