@@ -203,7 +203,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/auth-react",
-          "version": "0.28.3",
+          "version": "0.29.0",
           "released": true,
           "entries": [
             "auth.login",
@@ -252,7 +252,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/billing-react",
-          "version": "0.12.1",
+          "version": "0.13.0",
           "released": true,
           "entries": [
             "account.billing"
@@ -349,7 +349,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/cdn-react",
-          "version": "0.8.3",
+          "version": "0.9.0",
           "released": true,
           "entries": [],
           "embeds": []
@@ -375,7 +375,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/chat-react",
-          "version": "0.23.2",
+          "version": "0.23.3",
           "released": true,
           "entries": [
             "chat.conversations"
@@ -518,7 +518,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/forms-react",
-          "version": "0.4.3",
+          "version": "0.4.4",
           "released": true,
           "entries": [
             "forms.list",
@@ -725,7 +725,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/moderation-react",
-          "version": "0.4.1",
+          "version": "0.5.0",
           "released": true,
           "entries": [
             "moderation.policy",
@@ -867,7 +867,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/orders-react",
-          "version": "0.3.0",
+          "version": "0.3.1",
           "released": true,
           "entries": [
             "orders.cart",
@@ -1037,7 +1037,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/recordings-react",
-          "version": "0.13.0",
+          "version": "0.13.1",
           "released": true,
           "entries": [
             "recordings.list",
@@ -1236,7 +1236,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/translate-react",
-          "version": "0.3.1",
+          "version": "0.3.2",
           "released": true,
           "entries": [
             "account.language"
@@ -1294,7 +1294,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/vocabularies-react",
-          "version": "0.5.1",
+          "version": "0.5.2",
           "released": true,
           "entries": [],
           "embeds": []

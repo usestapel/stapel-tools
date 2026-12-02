@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.28.3",
+        version="0.29.0",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",
@@ -155,7 +155,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # wallet is an account screen, never a tab of its own.
     "billing": ReactBinding(
         package="@stapel/billing-react",
-        version="0.12.1",
+        version="0.13.0",
         provider="BillingProvider",
         create_runtime="createBillingRuntime",
         register_i18n="registerBillingI18n",
@@ -194,14 +194,14 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.8.3",
+        version="0.9.0",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
     ),
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.23.2",
+        version="0.23.3",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -253,7 +253,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # container-owned `account.root`.
     "forms": ReactBinding(
         package="@stapel/forms-react",
-        version="0.4.3",
+        version="0.4.4",
         provider="FormsProvider",
         create_runtime="createFormsRuntime",
         register_i18n="registerFormsI18n",
@@ -277,7 +277,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "translate": ReactBinding(
         package="@stapel/translate-react",
-        version="0.3.1",
+        version="0.3.2",
         provider="TranslateProvider",
         create_runtime="createTranslateRuntime",
         register_i18n="registerTranslateI18n",
@@ -362,7 +362,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # signed-out visitor may read (DSA transparency), off the menu.
     "moderation": ReactBinding(
         package="@stapel/moderation-react",
-        version="0.4.1",
+        version="0.5.0",
         provider="ModerationProvider",
         create_runtime="createModerationRuntime",
         register_i18n="registerModerationI18n",
@@ -423,7 +423,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # was unreachable in every generated container.
     "recordings": ReactBinding(
         package="@stapel/recordings-react",
-        version="0.13.0",
+        version="0.13.1",
         provider="RecordingsProvider",
         create_runtime="createRecordingsRuntime",
         register_i18n="registerRecordingsI18n",
@@ -496,7 +496,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # so the seam is simply not emitted and the runtime still is.
     "vocabularies": ReactBinding(
         package="@stapel/vocabularies-react",
-        version="0.5.1",
+        version="0.5.2",
         provider="VocabulariesProvider",
         create_runtime="createVocabulariesRuntime",
         register_i18n="registerVocabulariesI18n",
@@ -564,7 +564,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # npm, tag e708b279; the components ship on `./default`).
     "orders": ReactBinding(
         package="@stapel/orders-react",
-        version="0.3.0",
+        version="0.3.1",
         provider="OrdersProvider",
         create_runtime="createOrdersRuntime",
         register_i18n="registerOrdersI18n",

@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-TOKENS_VERSION = "0.8.1"
+TOKENS_VERSION = "0.9.0"
 
 DEFAULT_THEME: dict = json.loads(r'''
 {
@@ -282,6 +282,13 @@ DEFAULT_THEME: dict = json.loads(r'''
         "tablet": "2",
         "desktop": "5"
       }
+    },
+    "_blurComment": "Blur radii for `filter: blur()` and `backdrop-filter: blur()` (frosted / glass surfaces): --stapel-blur-<name>, Tailwind blur-<name> / backdrop-blur-<name>. Default values equal Tailwind's stock steps of the same name, so a design-tool export reads the same.",
+    "blur": {
+      "sm": 8,
+      "md": 12,
+      "lg": 16,
+      "xl": 24
     },
     "breakpoints": {
       "phone": 0,

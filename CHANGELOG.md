@@ -14,6 +14,25 @@ admits what PyPI serves again; one generated-file lint fix.
 - **`config/scopes.py` passes the service's own `ruff check .`**: its imports
   are one sorted block (workspaces + chat failed isort I001) and the tasks
   provider has no line over the service's 110 columns.
+- **Frontend pins follow the stapel-react train on npm**: `@stapel/core`
+  0.32.0, `@stapel/shell-react` 0.21.0, `@stapel/tokens-antd` 0.23.0 (both
+  peer core `>=0.32.0`), `@stapel/tokens` ^0.9.0, `@stapel/eslint-plugin`
+  ^0.17.0, and the pairs auth-react 0.29.0, billing-react 0.13.0, cdn-react
+  0.9.0, moderation-react 0.5.0, chat-react 0.23.3, forms-react 0.4.4,
+  orders-react 0.3.1, recordings-react 0.13.1, translate-react 0.3.2,
+  vocabularies-react 0.5.2. All additive (root exports for any skin, the
+  `@stapel/core/dom` entry). The generated default theme carries the new
+  `scales.blur` of `@stapel/tokens` 0.9.0.
+- **The generated ESLint config leaves another paradigm's rules off.** It
+  raises every stapel rule outside the strict preset to error; eslint-plugin
+  0.17.0's `stapel/tailwind-token-classes` belongs to the `tailwind` preset
+  and failed every file of an antd project for want of a Tailwind token
+  manifest. A rule only another paradigm's preset turns on is not raised.
+- **A storefront with legal links renders without a `<SiteProvider/>`.** Its
+  footer mounted `SiteLegalFooter`, which reads `useSite()` and throws when no
+  provider answers, and the scaffold mounts none: `/` rendered the router's
+  error page (the generated shell test said so). The footer is guarded by
+  `useOptionalSite()` like the brand; the legal links render either way.
 
 ## [0.89.1] — 2026-12-01
 

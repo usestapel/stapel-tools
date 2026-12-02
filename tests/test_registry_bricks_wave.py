@@ -74,7 +74,11 @@ class TestGate:
         assert "stapel-cms not released on PyPI yet" in capsys.readouterr().err
         assert not (tmp_path / "p").exists()
 
-    def test_with_the_flag_the_sibling_checkout_is_installed(self, tmp_path):
+    def test_with_the_flag_the_sibling_checkout_is_installed(self, tmp_path, monkeypatch):
+        # SIBLING_ROOT naming a workspace that holds stapel-cms switches to
+        # vendoring a snapshot (stapel_tools._unreleased); this case is the
+        # editable path a project takes with no workspace named.
+        monkeypatch.delenv("SIBLING_ROOT", raising=False)
         create_project(
             name="p", project_type="minimal", title="p", url="https://x.dev",
             company_name="X", company_email="x@x.dev", modules=["core", "cms"],

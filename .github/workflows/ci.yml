@@ -164,6 +164,16 @@ jobs:
       - name: TypeScript for the ui-wiring tests
         run: npm --prefix "$RUNNER_TEMP/ts" add --no-save --no-audit --no-fund typescript@5.8.3
 
+      # The default theme against the PINNED @stapel/tokens release, and every
+      # preset through that package's contrast gate. The suite step below
+      # looks for stapel-react beside this repo and skips there; this step
+      # points SIBLING_ROOT at the checkout above, where a missing checkout
+      # fails instead of skipping.
+      - name: Default theme and presets against @stapel/tokens (sibling checkout)
+        env:
+          SIBLING_ROOT: ${{ github.workspace }}/siblings
+        run: pytest -v -rs -p no:cacheprovider tests/test_theme_presets.py
+
       - name: Tests with coverage
         # Strict siblings: a DECLARED sibling that is missing FAILS instead of
         # skipping. A quiet skip here would mean the install step above did not

@@ -122,6 +122,17 @@ def test_no_accounts_no_sign_in_entry():
     assert "SignInEntry" not in chrome and "useActiveSessionStatus" not in chrome
 
 
+def test_storefront_legal_footer_renders_without_a_site_provider():
+    """SiteLegalFooter reads useSite(), which throws outside a <SiteProvider/>,
+    and the scaffold mounts none: the storefront footer guards it the way the
+    brand is guarded, and the legal links render either way."""
+    chrome = _plan(["shop", "gdpr"]).files["frontend/src/chrome.generated.tsx"]
+    assert "footer={<><ShellLegalFooter /><LegalLinks /></>}" in chrome
+    assert chrome.count("<SiteLegalFooter />") == 1
+    guard = chrome[chrome.index("function ShellLegalFooter"):]
+    assert "useOptionalSite()" in guard.split("}\n", 1)[0]
+
+
 def test_nav_links_are_anchored_to_the_mounted_paths():
     nav = _plan(["shop"]).files["frontend/src/nav.generated.ts"]
     paths = json.loads(nav.split("NAV_PATHS: Readonly<Record<string, string>> = ", 1)[1]

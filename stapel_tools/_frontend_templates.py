@@ -81,8 +81,8 @@ PACKAGE_JSON = """\
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@stapel/eslint-plugin": "^0.16.0",
-    "@stapel/tokens": "^0.8.1",
+    "@stapel/eslint-plugin": "^0.17.0",
+    "@stapel/tokens": "^0.9.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.0",
@@ -1677,6 +1677,8 @@ ESLINT_CONFIG_JS = """\
 // GENERATED — the frontend guardrails (@stapel/eslint-plugin) plus the
 // TypeScript parser they need. Every stapel rule runs at ERROR: the strict
 // preset, then any stapel rule still at "warn" (or in no preset) is raised.
+// A rule only another UI paradigm's preset turns on (the tailwind preset's
+// class-string grading) stays off: this project's paradigm is the strict one.
 // Project-specific rules belong in an entry you add at the end.
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
@@ -1707,9 +1709,16 @@ const strict = stapel.configs.strict.map((block) =>
 );
 
 const configured = new Set(strict.flatMap((block) => Object.keys(block.rules ?? {})));
+const otherParadigm = new Set(
+  Object.entries(stapel.configs)
+    .filter(([name]) => name !== "strict" && name !== "recommended")
+    .flatMap(([, preset]) => (Array.isArray(preset) ? preset : [preset]))
+    .flatMap((block) => Object.keys(block.rules ?? {}))
+    .filter((name) => !configured.has(name))
+);
 const unconfigured = Object.keys(stapel.rules)
   .map((name) => `stapel/${name}`)
-  .filter((name) => !configured.has(name));
+  .filter((name) => !configured.has(name) && !otherParadigm.has(name));
 
 export default tseslint.config(
   // JSON is ignored: the preset's raw-token carve-out globs pull
@@ -4207,8 +4216,8 @@ def render_public_modules_tsx(
 # 0.13.0 still finds nothing to flag in the generated container.
 PUBLIC_DEV_DEPS = {
     "@eslint/js": "^9.30.0",
-    "@stapel/eslint-plugin": "^0.16.0",
-    "@stapel/tokens": "^0.8.1",
+    "@stapel/eslint-plugin": "^0.17.0",
+    "@stapel/tokens": "^0.9.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.0",
@@ -4565,6 +4574,15 @@ function ShellBrand(): ReactElement {
 }
 '''
 
+SHELL_LEGAL_FOOTER_TSX = '''\
+function ShellLegalFooter(): ReactElement | null {
+  // The host's legal line when a <SiteProvider/> answers (SiteLegalFooter
+  // reads useSite(), which throws without one); the links carry it otherwise.
+  const site = useOptionalSite();
+  return site != null ? <SiteLegalFooter /> : null;
+}
+'''
+
 SIGN_IN_ENTRY_TSX = '''\
 function SignInEntry(): ReactElement {
   // A guest's account entry. "Guest" is the session's own answer: a session
@@ -4682,6 +4700,9 @@ def render_shell_chrome_tsx(
         lines.append(f"const SIGN_IN_PATH = {json.dumps(sign_in_path)};")
     lines.append("")
     lines.extend(SHELL_BRAND_TSX.splitlines())
+    if legal_links and shape == "storefront":
+        lines.append("")
+        lines.extend(SHELL_LEGAL_FOOTER_TSX.splitlines())
     if sign_in:
         lines.append("")
         lines.extend(SIGN_IN_ENTRY_TSX.splitlines())
@@ -4738,7 +4759,7 @@ def render_shell_chrome_tsx(
             props.append(f"      accountSlot={{{guest_account}}}")
         for slot, prop in (("topbar.center", "searchSlot"), ("browsebar", "categorySlot"),
                            ("footer", "footer")):
-            legal = ("<SiteLegalFooter />" "<LegalLinks />") if (
+            legal = ("<ShellLegalFooter />" "<LegalLinks />") if (
                 slot == "footer" and legal_links) else ""
             if slot == "topbar.center" and own_search:
                 member_jsx = guest_jsx = "SearchControl !== undefined ? <SearchControl /> : undefined"

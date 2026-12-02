@@ -1,23 +1,49 @@
 """--theme: every preset (and the default) passes @stapel/tokens' own
 contrast gate, and the embedded default is the package's theme.default.json."""
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from stapel_tools._theme_presets import DEFAULT_THEME, THEME_PRESETS, render_theme_json
+from stapel_tools._theme_presets import (
+    DEFAULT_THEME,
+    THEME_PRESETS,
+    TOKENS_VERSION,
+    render_theme_json,
+)
 from stapel_tools.create_project import create_project
 
-_TOKENS = Path(__file__).resolve().parents[2] / "stapel-react" / "packages" / "tokens"
+# The sibling stapel-react checkout: `${SIBLING_ROOT:-..}`, the convention the
+# nav gate uses. CI checks it out under SIBLING_ROOT; when that variable is
+# set, a missing checkout is a failure, not a skip.
+_SIBLING_ROOT = os.environ.get("SIBLING_ROOT")
+_REACT = Path(_SIBLING_ROOT or Path(__file__).resolve().parents[2]) / "stapel-react"
+_TOKENS = _REACT / "packages" / "tokens"
 _BIN = _TOKENS / "bin" / "stapel-tokens.mjs"
 
 
+def _need_sibling():
+    if (_TOKENS / "theme.default.json").exists():
+        return
+    if _SIBLING_ROOT:
+        pytest.fail(f"SIBLING_ROOT={_SIBLING_ROOT} has no stapel-react checkout")
+    pytest.skip("no sibling stapel-react checkout")
+
+
 def test_default_theme_is_the_packages_own():
-    if not (_TOKENS / "theme.default.json").exists():
-        pytest.skip("no sibling stapel-react checkout")
-    shipped = json.loads((_TOKENS / "theme.default.json").read_text())
+    """Compared with the file at the PINNED release's tag, not the moving head:
+    an unreleased edit on stapel-react main is not what a project installs."""
+    _need_sibling()
+    tag = f"@stapel/tokens@{TOKENS_VERSION}"
+    out = subprocess.run(
+        ["git", "-C", str(_REACT), "show", f"{tag}:packages/tokens/theme.default.json"],
+        capture_output=True, text=True,
+    )
+    assert out.returncode == 0, f"{tag} not readable in {_REACT}: {out.stderr}"
+    shipped = json.loads(out.stdout)
     shipped.pop("_comment", None)
     assert DEFAULT_THEME == shipped
 
