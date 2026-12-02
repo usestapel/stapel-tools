@@ -497,6 +497,12 @@ class ChatScopeProvider(WorkspaceScope, _ChatScope):
 
     def can_manage_rooms(self, request, scope_key):
         return self.grants(request.user, scope_key, "chat.rooms.create")
+
+    def holds_capability(self, user, scope_key, capability):
+        return self.grants(user, scope_key, capability)
+
+    def can_moderate(self, user, scope_key):
+        return self.grants(user, scope_key, "chat.moderate")
 ''',
     "tasks": '''
 

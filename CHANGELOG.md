@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.89.3] — 2026-12-02
+
+- **Pins:** stapel-chat 0.14.1 → 0.15.0 (access-restricted subject rooms,
+  room topics, message moderation, notifications off by default; migrations
+  `0010`–`0012` only add columns). stapel-recordings 0.48.0 is on PyPI: the
+  scaffold renders `stapel-recordings>=0.48.0,<0.49` instead of an editable
+  sibling install.
+- **`config/scopes.py` answers chat's capability questions.** Chat 0.15
+  asks `holds_capability` (a room's `read_capability` / `write_capability`)
+  and `can_moderate` (hide, unhide, move); both are closed on chat's base
+  class, so the generated provider admitted no capability holder and no
+  moderator. It now answers both from the workspace role (`chat.moderate`
+  for moderation). Membership fan-out still asks `is_scope_member` once per
+  participant: stapel-workspaces has no batch membership query yet.
+
 ## [0.89.2] — 2026-12-02
 
 Pins moved across three registry minors, so the strict pin gate (PIN002)

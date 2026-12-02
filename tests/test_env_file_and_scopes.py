@@ -114,7 +114,47 @@ def test_monolith_writes_config_scopes(tmp_path):
     assert '"SCOPE_PROVIDER": "config.scopes.ChatScopeProvider"' in base
 
 
-@pytest.mark.parametrize("libs", [["chat"], ["tasks"], ["chat", "tasks", "video"]])
+def test_chat_provider_answers_capability_questions_from_the_workspace(monkeypatch):
+    """chat 0.15 asks ``holds_capability`` (room access policies) and
+    ``can_moderate`` (hide/move); both are closed on chat's base class, so a
+    provider that does not answer them admits no capability holder and no
+    moderator. The generated provider answers from the workspace role."""
+    import sys
+    import types
+
+    asked = []
+
+    class WorkspaceScope:
+        def grants(self, user, workspace_id, capability):
+            asked.append((user, workspace_id, capability))
+            return capability != "denied"
+
+    class ChatBase:
+        def holds_capability(self, user, scope_key, capability):
+            return False
+
+        def can_moderate(self, user, scope_key):
+            return False
+
+    ws = types.ModuleType("stapel_workspaces.scope")
+    ws.WorkspaceScope = WorkspaceScope
+    chat = types.ModuleType("stapel_chat.scope")
+    chat.ScopeProvider = ChatBase
+    monkeypatch.setitem(sys.modules, "stapel_workspaces.scope", ws)
+    monkeypatch.setitem(sys.modules, "stapel_chat.scope", chat)
+
+    namespace = {}
+    exec(compile(scopes_py(["workspaces", "chat"]), "scopes.py", "exec"), namespace)
+    provider = namespace["ChatScopeProvider"]()
+
+    assert provider.holds_capability("u1", "w1", "chat.read") is True
+    assert provider.holds_capability("u1", "w1", "denied") is False
+    assert provider.can_moderate("u2", "w2") is True
+    assert asked == [("u1", "w1", "chat.read"), ("u1", "w1", "denied"),
+                     ("u2", "w2", "chat.moderate")]
+
+
+@pytest.mark.parametrize("libs",[["chat"], ["tasks"], ["chat", "tasks", "video"]])
 def test_config_scopes_passes_the_projects_own_ruff(tmp_path, libs):
     """The generated service runs `ruff check .` (isort included) as a gate:
     scopes.py has to pass it under the service's own ruff config."""

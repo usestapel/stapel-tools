@@ -305,8 +305,12 @@ STAPEL_LIBS = {
         "default": False,
         # 0.14.1: the socket wire contract (docs/wire.json); 0.14.0 never
         # reached PyPI. REST unchanged, list anchors are opaque strings.
-        "pin": "0.14.1",
-        "ahead_of_pypi": False,  # PyPI 0.14.1 @ 2026-12-02 (pip index versions)
+        # 0.15.0: access-restricted subject rooms, room topics, message
+        # moderation, notifications (off by default); migrations 0010-0012
+        # only add columns. config/scopes.py answers holds_capability and
+        # can_moderate from the workspace role.
+        "pin": "0.15.0",
+        "ahead_of_pypi": False,  # PyPI 0.15.0 @ 2026-12-02 (pip index versions)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -408,7 +412,7 @@ STAPEL_LIBS = {
         "description": "Recording lifecycle, normalization & transcription",
         "default": False,
         "pin": "0.48.0",
-        "ahead_of_pypi": True,  # PyPI 0.47.0 @ 2026-12-02 (pip index versions): paged list, release in flight
+        "ahead_of_pypi": False,  # PyPI 0.48.0 @ 2026-12-02 (pip index versions): paged list
         "http": True,
         "url_prefix": "recordings/",
         # Workspaces optional: without it the generated settings declare
