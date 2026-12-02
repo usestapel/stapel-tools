@@ -468,14 +468,18 @@ Without one a provider lists nothing and refuses writes.
 Project code: rename the capabilities to the project's roles
 (STAPEL_WORKSPACES["ROLES"]); the owner role holds every capability.
 """
-from stapel_workspaces.scope import WorkspaceScope
 '''
+
+#: The imports each provider needs; scopes_py emits them as one sorted block.
+_SCOPES_IMPORTS = {
+    "chat": ("from stapel_chat.scope import ScopeProvider as _ChatScope",),
+    "tasks": ("from stapel_tasks.scope import ADMIN",
+              "from stapel_tasks.scope import ScopeProvider as _TasksScope"),
+    "video": ("from stapel_video.scope import ScopeProvider as _VideoScope",),
+}
 
 _SCOPES = {
     "chat": '''
-
-from stapel_chat.scope import ScopeProvider as _ChatScope
-
 
 class ChatScopeProvider(WorkspaceScope, _ChatScope):
     def resolve(self, request):
@@ -496,10 +500,6 @@ class ChatScopeProvider(WorkspaceScope, _ChatScope):
 ''',
     "tasks": '''
 
-from stapel_tasks.scope import ADMIN
-from stapel_tasks.scope import ScopeProvider as _TasksScope
-
-
 class TasksScopeProvider(WorkspaceScope, _TasksScope):
     def resolve(self, request):
         return self.workspace_of(request) or None
@@ -510,15 +510,15 @@ class TasksScopeProvider(WorkspaceScope, _TasksScope):
         return self.only_workspace(queryset, request, field=field)
 
     def can(self, request, action, board=None):
-        key = str(board.workspace_id) if board is not None and board.workspace_id else self.workspace_of(request)
+        if board is not None and board.workspace_id:
+            key = str(board.workspace_id)
+        else:
+            key = self.workspace_of(request)
         if action == ADMIN:
             return self.grants(request.user, key, "tasks.admin")
         return self.member_of(request.user, key)
 ''',
     "video": '''
-
-from stapel_video.scope import ScopeProvider as _VideoScope
-
 
 class VideoScopeProvider(WorkspaceScope, _VideoScope):
     def resolve(self, request):
@@ -551,7 +551,9 @@ def scopes_py(libs: list[str]) -> str | None:
     keys = workspace_scoped(libs)
     if not keys:
         return None
-    return _SCOPES_HEAD + "".join(_SCOPES[k] for k in keys)
+    imports = sorted({"from stapel_workspaces.scope import WorkspaceScope",
+                      *(line for k in keys for line in _SCOPES_IMPORTS[k])})
+    return _SCOPES_HEAD + "\n".join(imports) + "\n" + "".join(_SCOPES[k] for k in keys)
 
 
 def render_workspace_scopes(libs: list[str]) -> str:

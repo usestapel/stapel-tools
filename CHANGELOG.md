@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.89.2] — 2026-12-02
+
+Pins moved across three registry minors, so the strict pin gate (PIN002)
+admits what PyPI serves again; one generated-file lint fix.
+
+- **Pins:** stapel-billing 0.25.1 → 0.26.0 (reference payments, provider
+  registry; every new setting defaults off), stapel-workspaces 0.40.0 →
+  0.41.0 (phone invitations, join codes, join requests; additive, off by
+  default), stapel-chat 0.13.0 → 0.14.1 (socket wire contract; REST
+  unchanged). The generated settings do not change. stapel-recordings
+  0.48.0 stays an editable sibling install until it is on PyPI.
+- **`config/scopes.py` passes the service's own `ruff check .`**: its imports
+  are one sorted block (workspaces + chat failed isort I001) and the tasks
+  provider has no line over the service's 110 columns.
+
 ## [0.89.1] — 2026-12-01
 
 Found on a scaffolded stand: the generated SPA never loaded its token CSS, so

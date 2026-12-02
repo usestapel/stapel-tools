@@ -100,8 +100,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Billing & subscriptions",
         "default": False,
-        "pin": "0.25.1",
-        "ahead_of_pypi": False,  # PyPI 0.25.1 @ 2026-11-20 (pip index versions)
+        # 0.26.0: reference payments and the provider registry; every new
+        # setting defaults off, so the rendered settings do not change.
+        "pin": "0.26.0",
+        "ahead_of_pypi": False,  # PyPI 0.26.0 @ 2026-12-02 (pip index versions)
     },
     "cdn": {
         "repo": "https://github.com/usestapel/stapel-cdn.git",
@@ -150,8 +152,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Workspaces & multi-tenancy",
         "default": False,
-        "pin": "0.40.0",
-        "ahead_of_pypi": False,  # PyPI 0.39.0 @ 2026-11-29 (pip index versions): provision_space
+        # 0.41.0: phone invitations, join codes, join requests, access state
+        # (additive, every new key off by default).
+        "pin": "0.41.0",
+        "ahead_of_pypi": False,  # PyPI 0.41.0 @ 2026-12-02 (pip index versions)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -299,8 +303,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Chat & messaging (direct/group/support)",
         "default": False,
-        "pin": "0.13.0",
-        "ahead_of_pypi": False,  # PyPI 0.13.0 @ 2026-11-29 (pip index versions)
+        # 0.14.1: the socket wire contract (docs/wire.json); 0.14.0 never
+        # reached PyPI. REST unchanged, list anchors are opaque strings.
+        "pin": "0.14.1",
+        "ahead_of_pypi": False,  # PyPI 0.14.1 @ 2026-12-02 (pip index versions)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse

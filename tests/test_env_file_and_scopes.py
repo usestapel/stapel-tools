@@ -114,6 +114,20 @@ def test_monolith_writes_config_scopes(tmp_path):
     assert '"SCOPE_PROVIDER": "config.scopes.ChatScopeProvider"' in base
 
 
+@pytest.mark.parametrize("libs", [["chat"], ["tasks"], ["chat", "tasks", "video"]])
+def test_config_scopes_passes_the_projects_own_ruff(tmp_path, libs):
+    """The generated service runs `ruff check .` (isort included) as a gate:
+    scopes.py has to pass it under the service's own ruff config."""
+    if shutil.which("ruff") is None:
+        pytest.skip("ruff unavailable")
+    proj = _create(tmp_path, modules=["core", "auth"])
+    svc = proj / "svc-app"
+    (svc / "config" / "scopes.py").write_text(scopes_py(["workspaces", *libs]), encoding="utf-8")
+    proc = subprocess.run(["ruff", "check", "--preview", "config/scopes.py"], cwd=svc,
+                          capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 def test_kmp_local_repo_has_a_reproducible_bootstrap(tmp_path):
     """`stapel.repo=local` resolved stapel-kmp from whoever's ~/.m2 had it; the
     project now publishes the pinned train there itself (`make stapel-local`)."""
