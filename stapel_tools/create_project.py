@@ -120,8 +120,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Email/push notifications",
         "default": False,
-        "pin": "0.31.1",
-        "ahead_of_pypi": False,  # PyPI 0.31.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.32.0",
+        "ahead_of_pypi": False,  # PyPI 0.32.0 @ 2026-12-02 (pip index versions)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",

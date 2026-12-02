@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.89.4] — 2026-12-02
+
+- **Pins:** stapel-notifications 0.31.1 → 0.32.0 (categories and
+  priorities, an inbox independent of push, quiet hours, SMS to a raw
+  number; migration `0015` adds four tables and one defaulted column). Every
+  new setting is off by default, so the generated settings do not change and
+  a generated project behaves as on 0.31. A host that turns on quiet hours
+  schedules `manage.py release_deferred_notifications` every minute; one
+  that sets `INBOX_RETENTION_DAYS` schedules `manage.py
+  prune_notification_inbox`. The scaffold does not schedule either yet.
+
 ## [0.89.3] — 2026-12-02
 
 - **Pins:** stapel-chat 0.14.1 → 0.15.0 (access-restricted subject rooms,
