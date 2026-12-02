@@ -401,8 +401,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Recording lifecycle, normalization & transcription",
         "default": False,
-        "pin": "0.47.0",
-        "ahead_of_pypi": False,  # PyPI 0.46.0 @ 2026-11-29 (pip index versions): OWNERSHIP
+        "pin": "0.48.0",
+        "ahead_of_pypi": True,  # PyPI 0.47.0 @ 2026-12-02 (pip index versions): paged list, release in flight
         "http": True,
         "url_prefix": "recordings/",
         # Workspaces optional: without it the generated settings declare
