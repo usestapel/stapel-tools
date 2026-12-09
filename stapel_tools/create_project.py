@@ -129,8 +129,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "File uploads & CDN",
         "default": False,
-        "pin": "0.31.3",
-        "ahead_of_pypi": False,  # PyPI 0.31.3 @ 2026-11-20 (pip index versions)
+        # 0.31.4: a voice note is served with its audio Content-Type; no
+        # migration, no new setting.
+        "pin": "0.31.4",
+        "ahead_of_pypi": False,  # PyPI 0.31.4 @ 2026-12-10 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -343,8 +345,10 @@ STAPEL_LIBS = {
         # sets declared as enums; no migration. Floors stapel-realtime 0.2.4.
         # 0.15.3: the attachment link finds its conversation by id and admits
         # through the read gate, outside the active scope; no migration.
-        "pin": "0.15.3",
-        "ahead_of_pypi": False,  # PyPI 0.15.3 @ 2026-12-09 (pypi.org/simple)
+        # 0.15.4: an attachment described before the CDN measured it is not
+        # cached as final; no migration, no wire change.
+        "pin": "0.15.4",
+        "ahead_of_pypi": False,  # PyPI 0.15.4 @ 2026-12-10 (pypi.org JSON)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse

@@ -17,10 +17,12 @@ accepted), and a generated project's sign-in doors follow stapel-auth
   re-checks the actor's mandate under the workspace lock; no migration).
   stapel-docs 0.10.2 → 0.11.1 (paging on the document and folder listings;
   every delegation guard reads core's context; one additive migration;
-  floors stapel-core 0.103.0). stapel-chat 0.15.0 → 0.15.3 (opt-in scoped
+  floors stapel-core 0.103.0). stapel-chat 0.15.0 → 0.15.4 (opt-in scoped
   subject cards, closed value sets declared as enums; the attachment link
-  opens outside the active scope; no migration; floors stapel-realtime
-  0.2.4). stapel-realtime 0.2.3 → 0.2.4 (an accepted socket
+  opens outside the active scope; an attachment described before the CDN
+  measured it is not cached as final; no migration; floors stapel-realtime
+  0.2.4). stapel-cdn 0.31.3 → 0.31.4 (a voice note is served with its
+  audio Content-Type; no migration). stapel-realtime 0.2.3 → 0.2.4 (an accepted socket
   closes 4401 when its token expires). stapel-notifications 0.32.0 → 0.33.0
   (the code facade and erasure by address; additive, no migration; flash
   call stays off until a provider is set). stapel-recordings 0.48.0 →
