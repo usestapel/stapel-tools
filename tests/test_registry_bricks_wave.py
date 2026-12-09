@@ -32,8 +32,8 @@ class TestRows:
         info = STAPEL_LIBS[key]
         assert info["dir"] == f"stapel_{key}"
         assert info["released"] is False
-        # The pip renderer's editable-sibling branch; no PyPI line.
-        assert info["ahead_of_pypi"] is True
+        # 0.1.0 is on PyPI: --allow-unreleased renders the PyPI requirement.
+        assert info["ahead_of_pypi"] is False
         assert info["http"] is True
         assert info["beat"] == (f"stapel_{key}.beat", f"get_{key}_beat_schedule")
 
@@ -75,9 +75,11 @@ class TestGate:
         assert not (tmp_path / "p").exists()
 
     def test_with_the_flag_the_sibling_checkout_is_installed(self, tmp_path, monkeypatch):
-        # SIBLING_ROOT naming a workspace that holds stapel-cms switches to
+        # A brick PyPI does not have yet (ahead_of_pypi) installs the sibling
+        # checkout. SIBLING_ROOT naming a workspace that holds it switches to
         # vendoring a snapshot (stapel_tools._unreleased); this case is the
         # editable path a project takes with no workspace named.
+        monkeypatch.setitem(STAPEL_LIBS["cms"], "ahead_of_pypi", True)
         monkeypatch.delenv("SIBLING_ROOT", raising=False)
         create_project(
             name="p", project_type="minimal", title="p", url="https://x.dev",
@@ -87,6 +89,17 @@ class TestGate:
         reqs = (tmp_path / "p" / "requirements.txt").read_text()
         assert "-e ../stapel-cms" in reqs
         assert "stapel-cms>=" not in reqs.replace("replace with: stapel-cms>=", "")
+
+    def test_with_the_flag_a_brick_on_pypi_is_installed_from_pypi(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("SIBLING_ROOT", raising=False)
+        create_project(
+            name="p", project_type="minimal", title="p", url="https://x.dev",
+            company_name="X", company_email="x@x.dev", modules=["core", "cms"],
+            output_dir=tmp_path, use_submodules=False, init_git=False,
+            allow_unreleased=True)
+        reqs = (tmp_path / "p" / "requirements.txt").read_text()
+        assert "stapel-cms>=0.1.0,<0.2" in reqs
+        assert "-e ../stapel-cms" not in reqs
 
     def test_assemble_reports_a_gap(self, tmp_path):
         result = assemble_scaffold("p", libs=["orders", "referrals"], output_dir=tmp_path, verify=False)

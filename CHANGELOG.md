@@ -1,6 +1,11 @@
 # Changelog
 
-## [0.89.5] — 2026-12-09
+## [0.90.0] — 2026-12-09
+
+Minor, for two behaviour changes a caller can trip on: `--auth-kinds`
+refuses a set that cannot start a first session (an argument 0.89.4
+accepted), and a generated project's sign-in doors follow stapel-auth
+0.55's new library defaults (below).
 
 - **Pins:** stapel-core 0.99.5 → 0.103.0 (renders `>=0.103.0,<0.104`;
   delegated tokens stay off unless a service sets `STAPEL_DELEGATION`,
@@ -35,7 +40,9 @@
   hours of stapel-notifications 0.32) and billing-react 0.14.0 (reference
   payments of stapel-billing 0.26); all additive. The generated frontends
   change only in the pair version stamps (`package.json`,
-  `nav.generated.ts`, `stapel.composition.json`).
+  `nav.generated.ts`, `stapel.composition.json`). chat-react stays at
+  0.24.1: 0.25.0 adds the peer `@stapel/permissions-react`, which the
+  scaffold does not bind yet.
 - **stapel-auth 0.54.1 → 0.55.2, and the scaffold opens the auth surface
   its own consumers call.** From 0.55 a route block whose axis is off is not
   mounted (404, absent from the schema), and the guest door
@@ -49,8 +56,22 @@
   renders the two admin axes for a split deployment's auth service.
   Introspection and OpenID discovery stay off: the generated services
   verify tokens locally and call neither. A project with none of these
-  consumers renders nothing new, and an explicit `--module-config` value
+  consumers (no routed admin screen, no guest-keyed write, not an auth
+  service) renders no surface axis, and an explicit `--module-config` value
   wins. The sign-in doors keep coming from the posture and `--auth-kinds`.
+- **Default sign-in doors change with stapel-auth 0.55.** A project made
+  with `--modules auth` and no `--auth-kinds` states no login axis, so it
+  gets the library defaults, and 0.55 turned most of them off (read from
+  `docs/capabilities.json`, v0.54.1 against v0.55.2): `AUTH_PHONE_LOGIN`,
+  `AUTH_OAUTH_LOGIN`, `AUTH_SSO_LOGIN`, `AUTH_QR_LOGIN`,
+  `AUTH_PASSKEY_LOGIN`, `AUTH_MAGIC_LINK_LOGIN`, `AUTH_ANONYMOUS`,
+  `AUTH_PHONE_REGISTRATION`, `AUTH_OAUTH_REGISTRATION` and
+  `AUTH_SSO_REGISTRATION` went from `True` to `False`; e-mail sign-in and
+  registration, TOTP and the step-up defaults stay on. On top of that the
+  public posture (`public_space`) reopens phone and SSO registration, so a
+  freshly generated default project signs in by e-mail only and registers
+  by e-mail, phone or SSO; on 0.89.4 every door but password was open. A
+  project that needs another door lists it with `--auth-kinds`.
   0.55.1 mounts the Security page's password routes (`password/methods/`,
   `password/change/*`) whatever the password doors
   (`AUTH_PASSWORD_MANAGEMENT`, on by default, never rendered), so an
@@ -70,12 +91,22 @@
   password-only projects and checks that every Security widget whose
   capability is open finds its route mounted.
 - **`--auth-kinds` refuses a set that cannot sign anybody in the first
-  time**: only `qr`, `passkey` and/or `magic` (QR needs a signed-in
-  device, a passkey is registered from a session, a magic link has no
-  registration axis). Add one of phone, email, password, oauth, sso. Known
+  time**: only `qr` and/or `passkey` (QR needs a signed-in device, a
+  passkey is registered from a session). `magic` starts a first session
+  under `--auth-model internal`, whose accounts are created inside (a
+  magic link signs an existing active account in), so a passwordless
+  in-house tool is accepted; under `--auth-model public` a set without
+  phone, email, password, oauth or sso is refused, because a magic link
+  lets nobody register and a public project exists for that. Known
   product limits that stay allowed: `--auth-model anonymous` (guests only,
   by design) and a password-only project, whose Security page offers no
   e-mail or phone change because the account has no such channel.
+- **Registry: `ahead_of_pypi` is `False` for promotions, delivery,
+  inventory, cms, courses, referrals, feed and reservations** — each
+  0.1.0 is on PyPI (pypi.org/simple). They stay `released: False` (refused
+  without `--allow-unreleased`); with the flag a project now installs
+  `stapel-<brick>>=0.1.0,<0.2` from PyPI instead of an editable or
+  vendored workspace checkout.
 - **`config/scopes.py` answers chat's fan-out in one query.** The generated
   chat provider maps `scope_members` → `members_among` and
   `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a

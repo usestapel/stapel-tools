@@ -53,11 +53,17 @@ REGISTRATION_AXES: dict[str, str] = {
     "sso": "AUTH_SSO_REGISTRATION",
 }
 
-#: Kinds that can start an account's first session on their own. A QR
-#: sign-in needs a device that is already signed in, a passkey is registered
-#: from a session, and a magic link has no registration axis: a project whose
-#: listed kinds are only these has no way to sign anybody in the first time.
-FIRST_SESSION_KINDS: tuple[str, ...] = ("phone", "email", "password", "oauth", "sso")
+#: Kinds that can start an account's first session on their own, per model.
+#: A QR sign-in needs a device that is already signed in and a passkey is
+#: registered from a session, so neither ever can. A magic link signs in an
+#: existing active account by e-mail but has no registration axis: in an
+#: ``internal`` tool, whose accounts are created inside, it is a first
+#: session; in a ``public`` project, which exists for self-registration, a
+#: magic link alone lets nobody join.
+FIRST_SESSION_KINDS: dict[str, tuple[str, ...]] = {
+    "public": ("phone", "email", "password", "oauth", "sso"),
+    "internal": ("phone", "email", "password", "oauth", "sso", "magic"),
+}
 
 #: Kinds an explicitly chosen model gets when ``--auth-kinds`` is omitted.
 #: ``public`` without kinds keeps the library's login defaults (nothing
@@ -165,12 +171,16 @@ def resolve(
                 f"--auth-kinds: unknown {', '.join(unknown)} "
                 f"(known: {', '.join(AUTH_KINDS)})"
             )
-        if not any(k in FIRST_SESSION_KINDS for k in kinds):
+        starters = FIRST_SESSION_KINDS[model]
+        if not any(k in starters for k in kinds):
+            why = "QR needs a signed-in device, a passkey is registered from a session"
+            if model == "public" and "magic" in kinds:
+                why += (", and a magic link only signs in an existing account, "
+                        "while a public project exists for self-registration")
             raise ValueError(
                 f"--auth-kinds {','.join(kinds)}: none of these can sign anybody in "
-                f"the first time (QR needs a signed-in device, a passkey is "
-                f"registered from a session, a magic link has no registration); "
-                f"add one of {', '.join(FIRST_SESSION_KINDS)}"
+                f"the first time under --auth-model {model} ({why}); "
+                f"add one of {', '.join(starters)}"
             )
         resolved_kinds: tuple[str, ...] | None = tuple(dict.fromkeys(kinds))
     else:

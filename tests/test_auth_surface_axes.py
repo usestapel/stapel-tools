@@ -262,10 +262,28 @@ def test_security_page_reads_no_unmounted_route(tmp_path, kinds):
         assert routes["password_reset_email_request"] is True
 
 
-@pytest.mark.parametrize("kinds", ["qr", "passkey", "magic", "qr,passkey,magic"])
-def test_kinds_that_cannot_start_a_first_session_are_refused(kinds):
+@pytest.mark.parametrize(("model", "kinds"), [
+    ("internal", "qr"),
+    ("internal", "passkey"),
+    ("internal", "qr,passkey"),
+    ("public", "qr,passkey"),
+    # A magic link signs in an existing account only; a public project is
+    # for self-registration, so magic alone lets nobody join.
+    ("public", "magic"),
+    ("public", "magic,qr,passkey"),
+])
+def test_kinds_that_cannot_start_a_first_session_are_refused(model, kinds):
     with pytest.raises(ValueError, match="sign anybody in"):
-        resolve("internal", kinds, None, auth_selected=True)
+        resolve(model, kinds, None, auth_selected=True)
+
+
+@pytest.mark.parametrize("kinds", ["magic", "magic,qr,passkey"])
+def test_internal_magic_link_starts_a_first_session(kinds):
+    """An in-house passwordless tool: admins create the accounts, a magic
+    link signs an existing active account in (stapel-auth's
+    magic_link/views.py looks the address up among active users)."""
+    comp = resolve("internal", kinds, None, auth_selected=True)
+    assert comp.kinds == tuple(kinds.split(","))
 
 
 def test_inversion_a_first_session_kind_admits_the_rest():

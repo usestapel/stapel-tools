@@ -85,7 +85,7 @@ class TestRows:
     def test_backend_rows_are_inert_until_released(self):
         for key in BRICKS:
             info = STAPEL_LIBS[key]
-            assert info["released"] is False and info["ahead_of_pypi"] is True, key
+            assert info["released"] is False and info["ahead_of_pypi"] is False, key
             assert info["dir"] == f"stapel_{key}"
             assert info["url_prefix"] == f"{key}/api/"
             assert info["http"] is True
@@ -276,6 +276,9 @@ class TestVendoring:
             "RUN pip install -r requirements.txt\n")
 
     def test_missing_checkout_keeps_the_editable_line_and_says_so(self, tmp_path, monkeypatch, capsys):
+        # The mechanism is for a brick PyPI does not have yet; feed 0.1.0 is
+        # published, so the row is put back ahead of PyPI here.
+        monkeypatch.setitem(STAPEL_LIBS["feed"], "ahead_of_pypi", True)
         monkeypatch.setenv("SIBLING_ROOT", str(tmp_path / "nowhere"))
         proj = _minimal(tmp_path, "p", ["feed"], allow_unreleased=True)
         assert "-e ../stapel-feed" in (proj / "requirements.txt").read_text()
@@ -283,6 +286,9 @@ class TestVendoring:
 
     @pytest.mark.skipif(shutil.which("npm") is None, reason="npm packs the pair")
     def test_monolith_vendors_both_halves(self, tmp_path, monkeypatch):
+        # The mechanism is for a brick PyPI does not have yet; feed 0.1.0 is
+        # published, so the row is put back ahead of PyPI here.
+        monkeypatch.setitem(STAPEL_LIBS["feed"], "ahead_of_pypi", True)
         ws = tmp_path / "ws"
         _fake_brick(ws, "feed")
         _fake_pair(ws, "feed")

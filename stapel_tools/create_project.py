@@ -583,13 +583,13 @@ STAPEL_LIBS = {
         # once; stapel_orders refuses "mock" at any other stage (E002/W002).
         "prototype_dev": {"PAYMENT": "mock"},
     },
-    # ── Bricks with no PyPI release yet ─────────────────────────────────────
+    # ── Bricks not yet released into the scaffold ───────────────────────────
     # "released": False keeps a row inert: `--modules` lists it, but the
-    # scaffold refuses it unless the caller passes --allow-unreleased, which
-    # installs the sibling workspace checkout (ahead_of_pypi path) instead of
-    # resolving a package PyPI does not have. stapel-assemble reports it as a
-    # gap. Releasing the brick = drop "released", set the pin and
-    # "ahead_of_pypi": False (tests/test_registry_bricks_wave.py).
+    # scaffold refuses it unless the caller passes --allow-unreleased.
+    # stapel-assemble reports it as a gap. Every row below has its 0.1.0 on
+    # PyPI, so "ahead_of_pypi" is False and --allow-unreleased renders the
+    # PyPI requirement, not an editable sibling checkout. Releasing the brick
+    # = drop "released" (tests/test_registry_bricks_wave.py).
     #
     # "companion_of": the modules this brick's preset.SETTINGS_DEFAULTS wires
     # it into. When a target is selected too, the generated settings merge the
@@ -603,7 +603,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "promotions/api/",
         "requires": [],
@@ -618,7 +618,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "delivery/api/",
         "requires": [],
@@ -636,7 +636,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "inventory/api/",
         "requires": [],
@@ -651,7 +651,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         # stapel_cms/urls.py contributes "api/v1/" under the host's prefix.
         "url_prefix": "cms/",
@@ -666,7 +666,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "courses/api/",
         "requires": [],
@@ -681,7 +681,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "referrals/api/",
         "requires": [],
@@ -698,7 +698,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         # stapel_feed/urls.py contributes "v1/" under the host's prefix.
         "url_prefix": "feed/api/",
@@ -715,7 +715,7 @@ STAPEL_LIBS = {
         "default": False,
         "pin": "0.1.0",
         "released": False,
-        "ahead_of_pypi": True,
+        "ahead_of_pypi": False,  # PyPI 0.1.0 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         # stapel_reservations/urls.py contributes "v1/" under the host's prefix.
         "url_prefix": "reservations/api/",
