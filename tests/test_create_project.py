@@ -695,7 +695,12 @@ class TestModuleConfig:
     def test_monolith_renders_block_in_service_settings(self, tmp_path):
         proj = self._create(tmp_path, "app", "monolith", self.AUTH_CONFIG)
         settings = (proj / "svc-app" / "config" / "settings" / "base.py").read_text()
-        assert self.AUTH_BLOCK in settings
+        # The monolith's SPA routes auth's admin screens, so the two axes
+        # their routes need join the given keys (stapel-auth >= 0.55).
+        assert self.AUTH_BLOCK.replace(
+            "STAPEL_AUTH = {\n",
+            'STAPEL_AUTH = {\n    "AUTH_ADMIN_API": True,\n    "AUTH_SERVICE_API_KEYS": True,\n',
+        ) in settings
 
     def test_multiple_modules_sorted_with_per_module_comments(self, tmp_path):
         config = {

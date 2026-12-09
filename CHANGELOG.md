@@ -32,6 +32,21 @@
   payments of stapel-billing 0.26); all additive. The generated frontends
   change only in the pair version stamps (`package.json`,
   `nav.generated.ts`, `stapel.composition.json`).
+- **stapel-auth 0.54.1 → 0.55.0, and the scaffold opens the auth surface
+  its own consumers call.** From 0.55 a route block whose axis is off is not
+  mounted (404, absent from the schema), and the guest door
+  (`AUTH_ANONYMOUS`), `AUTH_SERVICE_API_KEYS`, `AUTH_ADMIN_API`,
+  `AUTH_TOKEN_INTROSPECTION` and `AUTH_OPENID_DISCOVERY` are off by
+  default. A generated monolith whose SPA routes auth's admin screens
+  renders `AUTH_SERVICE_API_KEYS` (service keys) and `AUTH_ADMIN_API`
+  (staff roles, create account, auth audit) as `True`; a project where a
+  selected module admits guest-keyed writes (orders' add to cart) renders
+  `AUTH_ANONYMOUS: True`; `stapel-new-service --stapel-apps stapel_auth`
+  renders the two admin axes for a split deployment's auth service.
+  Introspection and OpenID discovery stay off: the generated services
+  verify tokens locally and call neither. A project with none of these
+  consumers renders nothing new, and an explicit `--module-config` value
+  wins. The sign-in doors keep coming from the posture and `--auth-kinds`.
 - **`config/scopes.py` answers chat's fan-out in one query.** The generated
   chat provider maps `scope_members` → `members_among` and
   `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a

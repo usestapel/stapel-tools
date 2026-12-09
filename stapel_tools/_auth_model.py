@@ -180,6 +180,49 @@ def merge_auth_axes(
     return merged
 
 
+#: Generated screen -> the stapel-auth axis that mounts the routes it calls.
+#: From stapel-auth 0.55 a route block whose axis is off is not mounted (404,
+#: absent from the schema), and these axes are off in the library. The
+#: scaffold turns one on only when it also generates the screen that calls it.
+ADMIN_SCREEN_AXES: dict[str, str] = {
+    "admin.service_keys": "AUTH_SERVICE_API_KEYS",
+    "admin.staff_roles": "AUTH_ADMIN_API",
+    "admin.users_create": "AUTH_ADMIN_API",
+    "admin.auth_audit": "AUTH_ADMIN_API",
+}
+
+#: The axes a split deployment's auth service serves its frontend's admin
+#: screens through. Token introspection and OpenID discovery stay off: the
+#: generated services verify tokens locally with the shared JWT key and call
+#: neither.
+SPLIT_AUTH_SERVICE_AXES: tuple[str, ...] = ("AUTH_SERVICE_API_KEYS", "AUTH_ADMIN_API")
+
+
+def surface_axes(
+    *, screens: set[str] | frozenset[str] = frozenset(), guests: bool = False,
+) -> dict[str, bool]:
+    """The ``STAPEL_AUTH`` axes the project's own consumers need open.
+
+    ``screens``: nav entry ids the generated frontend mounts. ``guests``: the
+    project relies on guest sessions (a selected module admits a guest-keyed
+    write, see ``create_project._auto_anonymous_actions``)."""
+    axes = {ADMIN_SCREEN_AXES[s]: True for s in sorted(screens) if s in ADMIN_SCREEN_AXES}
+    if guests:
+        axes["AUTH_ANONYMOUS"] = True
+    return axes
+
+
+def merge_surface_axes(
+    module_config: dict[str, dict] | None, axes: dict[str, bool],
+) -> dict[str, dict] | None:
+    """Fold ``axes`` into ``module_config["auth"]``; an explicit value wins."""
+    if not axes:
+        return module_config
+    merged = {**(module_config or {})}
+    merged["auth"] = {**axes, **(merged.get("auth") or {})}
+    return merged
+
+
 def render_base_posture(comp: AuthComposition | None, *, stage_expr: str | None = None) -> str:
     """The posture spread for the inherited settings (``base.py``, or the
     minimal preset's ``settings.py``). Explicit ``STAPEL_<MOD>`` values

@@ -957,6 +957,14 @@ def main():
         from ._module_config import load_module_config_file
 
         module_config = load_module_config_file(args.module_config)
+    if "stapel_auth" in (args.stapel_apps or []):
+        # The auth service of a split deployment: its frontend repository
+        # mounts auth's admin screens, which call routes stapel-auth (>= 0.55)
+        # mounts only with these axes on. An explicit value still wins.
+        from ._auth_model import SPLIT_AUTH_SERVICE_AXES, merge_surface_axes
+
+        module_config = merge_surface_axes(
+            module_config, {axis: True for axis in SPLIT_AUTH_SERVICE_AXES})
 
     scaffold_service(
         slug=slug,

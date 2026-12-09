@@ -60,7 +60,10 @@ test = [
     # tests boot a generated project's Django and resolve its URLs, and that
     # interpreter imports the libs the project selected. No AST here can see
     # that, hence the suppression and this reason.
-    "stapel-auth>=0.28.0,<1",   # noqa: SIB005 - imported by the generated project under test
+    # 0.55.0 is the floor: the scaffold renders its surface axes
+    # (AUTH_ADMIN_API, AUTH_SERVICE_API_KEYS), which an older
+    # capabilities.json refuses as unknown keys.
+    "stapel-auth>=0.55.0,<1",   # noqa: SIB005 - imported by the generated project under test
     # 0.5.4 is the floor, not a preference: it adds `stapel_gdpr.declarations`
     # (the seam vocabulary `_gdpr_owners` reads WITH, rather than keeping a
     # second copy of) and the two checks that grade the emitted inventory,

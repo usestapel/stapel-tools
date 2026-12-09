@@ -96,8 +96,13 @@ STAPEL_LIBS = {
         # `stapel-auth[celery]` (see "celery_extra"), check W015 for a channel
         # whose login axis is off and registration axis on. 0.54.0: tokens
         # carry their session (sid), user.session_expired, migration 0030.
-        "pin": "0.54.1",
-        "ahead_of_pypi": False,  # PyPI 0.54.1 @ 2026-11-20 (pip index versions)
+        # 0.55.0: a route block whose axis is off is not mounted, and the
+        # guest, phone, OAuth, SSO, QR, passkey and magic-link doors plus four
+        # surface axes are off by default; the scaffold states the doors (the
+        # posture) and opens the surface its own screens and guest-keyed
+        # writes call (_auth_model.surface_axes). No migration.
+        "pin": "0.55.0",
+        "ahead_of_pypi": False,  # PyPI 0.55.0 @ 2026-12-09 (pip index versions)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -2104,6 +2109,28 @@ def _auto_anonymous_actions(
     return tuple(actions)
 
 
+def _routed_screen_ids(composition) -> set[str]:
+    """Nav entry ids the generated web frontend of ``composition`` routes."""
+    from .composition.react.registry import react_entries
+    from .composition.react.shell import plan_react_shell
+
+    found: set[str] = set()
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            entry = node.get("entry")
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                found.add(entry["id"])
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, (list, tuple)):
+            for value in node:
+                walk(value)
+
+    walk(plan_react_shell(composition, react_entries(composition.modules)).route_plan)
+    return found
+
+
 def _write_frontend_scaffold(
     project_dir: Path, ctx: dict, backend_upstream_default: str,
     backend_prefixes: list[str] | None = None,
@@ -3471,6 +3498,7 @@ def create_project(
                 file=sys.stderr,
             )
             sys.exit(1)
+    routed_screens: set[str] = set()
     if project_type == "monolith":
         from .composition.emitter import build_composition, emitter_for
         from .composition.model import CompositionError
@@ -3485,6 +3513,7 @@ def create_project(
                 slots=slots, navigation=navigation, strict=strict,
             )
             emitter_for("react").validate(probe, probe.platform("react"))
+            routed_screens = _routed_screen_ids(probe)
         except (CompositionError, ValueError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             sys.exit(1)
@@ -3627,6 +3656,19 @@ def create_project(
     module_config = inject_listings_auto_approve(module_config, feature_only)
     if project_type == "minimal":
         module_config = inject_search_backend_for_sqlite(module_config, feature_only)
+
+    # stapel-auth (>= 0.55) does not mount a route block whose axis is off,
+    # and its guest door and admin API are off by default. Open exactly what
+    # this project's own consumers call: the admin screens the generated SPA
+    # routes, and the guest door when a selected module admits guest-keyed
+    # writes. An explicit --module-config value still wins.
+    if "auth" in feature_only:
+        from ._auth_model import merge_surface_axes, surface_axes
+
+        module_config = merge_surface_axes(module_config, surface_axes(
+            screens=routed_screens,
+            guests=bool(_auto_anonymous_actions(feature_only, auth_comp, module_config)),
+        ))
 
     feature_apps = [
         STAPEL_LIBS[key]["dir"] for key in modules

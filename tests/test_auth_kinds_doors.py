@@ -29,6 +29,7 @@ _needs_auth = pytest.mark.skipif(
     not _HAVE, reason="stapel-auth/celery not importable (CI's test extra installs both)",
 )
 
+
 _PROBE = r"""
 import json
 import django
@@ -36,7 +37,7 @@ django.setup()
 from django.core import checks
 from django.core.management import call_command
 from django.test import Client
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from stapel_auth.fictional import fictional_phone
 
 call_command("migrate", "--noinput", verbosity=0, skip_checks=True)
@@ -51,7 +52,11 @@ c = Client(raise_request_exception=False)
 cap = c.get(reverse("capabilities")).json()
 out["login"], out["registration"] = cap["login"], cap["registration"]
 def post(name, payload):
-    return c.post(reverse(name), payload, content_type="application/json").status_code
+    try:
+        url = reverse(name)
+    except NoReverseMatch:
+        return "unmounted"
+    return c.post(url, payload, content_type="application/json").status_code
 out["phone_request"] = post("phone_request", {"phone": fictional_phone()})
 out["email_request"] = post("email_request", {"email": "stranger@doors.example"})
 out["password_register"] = post(
@@ -106,8 +111,9 @@ def test_an_excluded_kind_is_closed_and_the_listed_one_open(project):
         assert got["login"][kind] is False and got["registration"][kind] is False, (kind, got)
     assert got["login"]["phone"] is True and got["registration"]["phone"] is True
     assert got["phone_request"] == 200, got
-    assert got["email_request"] == 403, got
-    assert got["password_register"] == 403, got
+    # A shut channel is not mounted at all (stapel-auth >= 0.55).
+    assert got["email_request"] == "unmounted", got
+    assert got["password_register"] == "unmounted", got
 
 
 @_needs_auth
