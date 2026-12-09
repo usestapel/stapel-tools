@@ -140,6 +140,10 @@ def unreleased_artifacts(keys: tuple[str, ...], *, offline: bool) -> list[str]:
               reg["plugins"]["codegen"]["artifact"], reg["plugins"]["tokens"]["artifact"]]
     if offline:
         needed.append(reg["app"]["offline"]["artifact"])
+    if reg.get("lint"):
+        needed += [reg["lint"]["rules"], reg["plugins"]["lint"]["artifact"]]
+    if reg.get("iosPermissions"):
+        needed.append(reg["plugins"]["ios-permissions"]["artifact"])
     for key in keys:
         b = kmp_bindings()[key]
         needed += [a for a in (b.domain_artifact, b.ui_artifact, b.testing_artifact) if a]

@@ -546,9 +546,14 @@ class KmpEmitter:
             for k in installed if bindings[k].testing_artifact)
         offline_dep = (f"                implementation({alias(reg['app']['offline']['artifact'])})\n"
                        if offline else "")
+        # The Stapel lint (detekt rule set, ratchet baseline) and the Info.plist usage-key check: emitted only
+        # when the vendored registry names them, so a train without them generates what it always did.
+        lint_plugins = "".join(
+            f"    alias(libs.plugins.{block['pluginAlias'].replace('-', '.')})\n"
+            for block in (reg.get("lint"), reg.get("iosPermissions")) if block)
         write("shared/build.gradle.kts", _render("shared.build.gradle.kts", {
             **ctx, "BRICK_DEPS": brick_deps, "TESTING_DEPS": testing_deps,
-            "OFFLINE_DEP": offline_dep,
+            "OFFLINE_DEP": offline_dep, "LINT_PLUGINS": lint_plugins,
             "CUSTOM_MODULES": ", ".join(json.dumps(m) for m in custom_names),
         }))
 
@@ -566,6 +571,10 @@ class KmpEmitter:
             imports.append(f"import {module}\n")
             offline_line = f"    offline({module.rsplit('.', 1)[1]}(directory = dataDirectory))\n"
         bricks_line = f"    bricks({', '.join(brick_calls)})\n" if brick_calls else ""
+        # An app without sign-in declares it: stapel-kmp fails the start of a graph with no session wiring.
+        # The builder call comes from the vendored registry; a train without it has nothing to declare.
+        sessions_opt_out = reg["app"].get("withoutSessions")
+        sessions_line = "" if auth_installed or not sessions_opt_out else f"    {sessions_opt_out}()\n"
         hosts = json.dumps(host) if host else ""
         offline_ctx = {
             "DATA_DIR_PARAM": "    dataDirectory: String? = platformDataDirectory(),\n" if offline else "",
@@ -588,7 +597,7 @@ class KmpEmitter:
                       _render(f"TestDataDirectory.{target}.kt", ctx))
         write(f"shared/src/commonMain/kotlin/{pkg_path}/App.kt", _render("App.kt", {
             **ctx, "IMPORTS": "".join(sorted(imports)), "OFFLINE_LINE": offline_line,
-            "BRICKS_LINE": bricks_line, "HOSTS": hosts,
+            "BRICKS_LINE": bricks_line, "SESSIONS_LINE": sessions_line, "HOSTS": hosts,
             "HOME_REQUIRES_AUTH": "true" if home_requires_auth else "false",
         }))
         write(f"shared/src/androidMain/kotlin/{pkg_path}/AndroidApp.kt", _render("AndroidApp.kt", ctx))
@@ -725,6 +734,10 @@ class KmpEmitter:
             Gate("mobile-generated-and-tokens", ("./gradlew", ":shared:stapelGenerateCheck",
                                                  ":shared:checkStapelTokens"), ROOT, ("jdk",)),
             Gate("mobile-nav-gate", ("./gradlew", ":shared:jvmTest"), ROOT, ("jdk",)),
+            *((Gate("mobile-lint", ("./gradlew", f":shared:{reg['lint']['task']}"), ROOT, ("jdk",)),)
+              if reg.get("lint") else ()),
+            *((Gate("mobile-ios-permissions", ("./gradlew", f":shared:{reg['iosPermissions']['task']}"),
+                    ROOT, ("jdk",)),) if reg.get("iosPermissions") else ()),
             Gate("mobile-android", ("./gradlew", ":androidApp:assembleDebug"), ROOT, ("jdk", "android")),
             Gate("mobile-desktop-smoke", ("./gradlew", ":desktopApp:run", "--args=--smoke"), ROOT, ("jdk",)),
             Gate("mobile-ios", ("scripts/ios-smoke.sh",), ROOT, ("jdk", "xcode")),

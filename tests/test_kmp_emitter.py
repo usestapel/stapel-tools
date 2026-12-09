@@ -130,6 +130,55 @@ class TestPlan:
         assert '"Acme \\$ App"' in plan.files["mobile/desktopApp/src/main/kotlin/acme/desktop/Main.kt"]
         assert 'android:label="Acme $ App"' in plan.files["mobile/androidApp/src/main/AndroidManifest.xml"]
 
+    def test_an_app_without_sign_in_declares_it_once_the_train_can(self, monkeypatch):
+        app_kt = "mobile/shared/src/commonMain/kotlin/acme/App.kt"
+        no_auth = dict(modules=("auth",), auth=_auth(model="none"))
+        # The vendored train names no opt-out: nothing to declare (its builder has none).
+        assert "withoutSessions" not in _plan(**no_auth).files[app_kt]
+        reg = registry.kmp_registry()
+        patched = {**reg, "app": {**reg["app"], "withoutSessions": "withoutSessions"}}
+        monkeypatch.setattr(registry, "kmp_registry", lambda: patched)
+        assert _plan(**no_auth).files[app_kt].count("    withoutSessions()\n") == 1
+        # With sign-in the builder installs sessions; nothing is declared.
+        assert "withoutSessions" not in _plan().files[app_kt]
+
+    def test_lint_and_plist_check_are_applied_once_the_train_ships_them(self, monkeypatch):
+        shared = "mobile/shared/build.gradle.kts"
+        reg = registry.kmp_registry()
+        if not reg.get("lint"):
+            # The vendored train has no lint block: the output is what it always was.
+            before = _plan()
+            assert "stapel.lint" not in before.files[shared]
+            assert "stapel.ios.permissions" not in before.files[shared]
+            assert not any(g.name in ("mobile-lint", "mobile-ios-permissions") for g in before.gates)
+        patched = {
+            **reg,
+            "plugins": {
+                **reg["plugins"],
+                "lint": {"id": "io.github.usestapel.lint", "artifact": "stapel-lint-gradle-plugin", "version": reg["train"]},
+                "ios-permissions": {"id": "io.github.usestapel.ios-permissions",
+                                    "artifact": "stapel-ios-permissions-gradle-plugin", "version": reg["train"]},
+            },
+            "lint": {"plugin": "io.github.usestapel.lint", "pluginAlias": "stapel-lint", "rules": "stapel-lint-rules",
+                     "detekt": {"cli": "dev.detekt:detekt-cli", "version": "2.0.0-alpha.7"},
+                     "config": "stapel/lint/detekt.yml", "overlay": "stapel-lint.yml", "baseline": "lint-baseline.txt",
+                     "task": "stapelLint", "baselineTask": "stapelLintBaseline"},
+            "iosPermissions": {"plugin": "io.github.usestapel.ios-permissions", "pluginAlias": "stapel-ios-permissions",
+                               "task": "checkIosPermissionKeys", "infoPlist": "iosApp/iosApp/Info.plist",
+                               "pomProperty": "stapel.ios.usageDescriptionKeys"},
+        }
+        monkeypatch.setattr(registry, "kmp_registry", lambda: patched)
+        plan = _plan()
+        text = plan.files[shared]
+        plugins = text.split("plugins {", 1)[1].split("}", 1)[0]
+        assert plugins.count("    alias(libs.plugins.stapel.lint)\n") == 1
+        assert plugins.count("    alias(libs.plugins.stapel.ios.permissions)\n") == 1
+        gates = {g.name: g.argv for g in plan.gates}
+        assert gates["mobile-lint"] == ("./gradlew", ":shared:stapelLint")
+        assert gates["mobile-ios-permissions"] == ("./gradlew", ":shared:checkIosPermissionKeys")
+        assert "stapel-lint-rules" in registry.unreleased_artifacts(("auth",), offline=False) or \
+            patched["artifacts"].get("stapel-lint-rules", {}).get("released")
+
     def test_bricks_come_from_their_library_descriptor(self):
         plan = _plan()
         binding = registry.kmp_bindings()["auth"]

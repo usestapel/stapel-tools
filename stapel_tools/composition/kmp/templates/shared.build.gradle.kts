@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.stapel.codegen)
     alias(libs.plugins.stapel.tokens)
-}
+{{LINT_PLUGINS}}}
 
 // The minimum iOS version of the app (Kotlin/Native binaries and iosApp's IPHONEOS_DEPLOYMENT_TARGET).
 val IOS_FLOOR = "15.0"

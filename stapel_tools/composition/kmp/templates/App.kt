@@ -52,7 +52,7 @@ fun createApp(
             client = platformClientInfo(appId = "{{APP_ID}}", appVersion = "0.1.0", build = "1"),
         ),
     )
-{{OFFLINE_LINE}}{{BRICKS_LINE}}    screens(::appScreens)
+{{OFFLINE_LINE}}{{SESSIONS_LINE}}{{BRICKS_LINE}}    screens(::appScreens)
     modules(appClientsModule())
 {{FEATURE_LINES}}    navigation(
         home = DestinationId("{{HOME_ID}}"),
