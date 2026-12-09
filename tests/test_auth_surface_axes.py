@@ -21,6 +21,7 @@ from stapel_tools._auth_model import (
     SPLIT_AUTH_SERVICE_AXES,
     SURFACE_CAPABILITY_KEYS,
     merge_surface_axes,
+    resolve,
     surface_axes,
 )
 from stapel_tools.composition.bricks import BRICK_UI
@@ -155,17 +156,20 @@ print(json.dumps({
         "password_methods", "password_change", "password_change_otp_request",
         "password_forced_change", "password_login", "password_reset_email_request",
         "staff-roles", "sso_orgs", "oauth2_introspect", "openid-configuration",
+        "me", "logout", "verify_token", "sessions", "security_status", "security_audit",
+        "verification_preferences", "email_delayed_status", "phone_delayed_status",
+        "totp_delayed_status", "passkey_list", "oauth_links", "qr_generate",
     )},
 }))
 """
 
 
-def _probe(tmp_path, **kw) -> dict:
+def _probe(tmp_path, kinds="email", **kw) -> dict:
     create_project(
         name="sec", project_type="minimal", title="Sec", url="https://sec.example",
         company_name="X", company_email="x@sec.example", modules=["core", "auth"],
         output_dir=tmp_path, use_submodules=False, init_git=False,
-        auth_model="internal", auth_kinds="email", posture="prototype", **kw,
+        auth_model="internal", auth_kinds=kinds, posture="prototype", **kw,
     )
     project = tmp_path / "sec"
     env = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings",
@@ -214,3 +218,56 @@ def test_inversion_password_management_off_closes_the_panel_routes(tmp_path):
     assert got["routes"]["password_methods"] is False
     assert got["routes"]["password_change"] is False
     assert got["cap"]["admin"] == {"api": False, "service_api_keys": False}
+
+
+#: Security page widget -> (route it reads when it mounts, the capabilities
+#: verdict @stapel/auth-react (>= 0.32) mounts it on). A widget whose verdict
+#: is open must find its route mounted, or the page shows a 404.
+_SECURITY_WIDGETS = {
+    "account": ("me", lambda c: True),
+    "sessions": ("sessions", lambda c: True),
+    "status": ("security_status", lambda c: True),
+    "audit": ("security_audit", lambda c: True),
+    "verification": ("verification_preferences", lambda c: True),
+    "email_change": ("email_delayed_status",
+                     lambda c: c["login"]["email"] or c["registration"]["email"]),
+    "phone_change": ("phone_delayed_status",
+                     lambda c: c["login"]["phone"] or c["registration"]["phone"]),
+    "password": ("password_methods", lambda c: c["password"]["management"]),
+    "totp": ("totp_delayed_status", lambda c: c["mfa"]["totp"]),
+    "passkeys": ("passkey_list", lambda c: c["login"]["passkey"]),
+    "oauth_links": ("oauth_links", lambda c: bool(c["registration"]["oauth"])),
+    "qr_device_link": ("qr_generate", lambda c: c["login"]["qr"]),
+}
+
+
+@_needs_auth
+@pytest.mark.parametrize("kinds", ["password", "email"])
+def test_security_page_reads_no_unmounted_route(tmp_path, kinds):
+    """Every widget the generated Security page mounts finds its route; the
+    account plumbing (me, logout, verify) is there whatever the door. On
+    stapel-auth 0.55.0-0.55.1 a password-only project had neither me/ nor
+    logout/."""
+    got = _probe(tmp_path, kinds=kinds)
+    cap, routes = got["cap"], got["routes"]
+    for route in ("me", "logout", "verify_token"):
+        assert routes[route] is True, (kinds, route)
+    dead = [w for w, (route, opens) in _SECURITY_WIDGETS.items()
+            if opens(cap) and not routes[route]]
+    assert dead == [], (kinds, dead)
+    if kinds == "password":
+        # Product limit, not a 404: a password-only account has no e-mail or
+        # phone channel, so the Security page offers no contact change.
+        assert routes["email_delayed_status"] is False
+        assert routes["password_reset_email_request"] is True
+
+
+@pytest.mark.parametrize("kinds", ["qr", "passkey", "magic", "qr,passkey,magic"])
+def test_kinds_that_cannot_start_a_first_session_are_refused(kinds):
+    with pytest.raises(ValueError, match="sign anybody in"):
+        resolve("internal", kinds, None, auth_selected=True)
+
+
+def test_inversion_a_first_session_kind_admits_the_rest():
+    assert resolve("public", "email,qr,passkey,magic", None, auth_selected=True).kinds == (
+        "email", "qr", "passkey", "magic")

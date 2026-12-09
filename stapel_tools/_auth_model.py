@@ -53,6 +53,12 @@ REGISTRATION_AXES: dict[str, str] = {
     "sso": "AUTH_SSO_REGISTRATION",
 }
 
+#: Kinds that can start an account's first session on their own. A QR
+#: sign-in needs a device that is already signed in, a passkey is registered
+#: from a session, and a magic link has no registration axis: a project whose
+#: listed kinds are only these has no way to sign anybody in the first time.
+FIRST_SESSION_KINDS: tuple[str, ...] = ("phone", "email", "password", "oauth", "sso")
+
 #: Kinds an explicitly chosen model gets when ``--auth-kinds`` is omitted.
 #: ``public`` without kinds keeps the library's login defaults (nothing
 #: rendered); ``internal`` needs password on, which is off by default.
@@ -158,6 +164,13 @@ def resolve(
             raise ValueError(
                 f"--auth-kinds: unknown {', '.join(unknown)} "
                 f"(known: {', '.join(AUTH_KINDS)})"
+            )
+        if not any(k in FIRST_SESSION_KINDS for k in kinds):
+            raise ValueError(
+                f"--auth-kinds {','.join(kinds)}: none of these can sign anybody in "
+                f"the first time (QR needs a signed-in device, a passkey is "
+                f"registered from a session, a magic link has no registration); "
+                f"add one of {', '.join(FIRST_SESSION_KINDS)}"
             )
         resolved_kinds: tuple[str, ...] | None = tuple(dict.fromkeys(kinds))
     else:

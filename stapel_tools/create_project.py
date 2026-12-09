@@ -103,9 +103,11 @@ STAPEL_LIBS = {
         # writes call (_auth_model.surface_axes). No migration. 0.55.1: the
         # password management routes (methods, change, forced change) are
         # mounted with password login off (AUTH_PASSWORD_MANAGEMENT, default
-        # on), and capabilities() reports every axis.
-        "pin": "0.55.1",
-        "ahead_of_pypi": False,  # PyPI 0.55.1 @ 2026-12-09 (pip index versions)
+        # on), and capabilities() reports every axis. 0.55.2: me/, logout/
+        # and verify/ follow any sign-in door (a password-only project had
+        # neither /me/ nor /logout/ on 0.55.0-0.55.1).
+        "pin": "0.55.2",
+        "ahead_of_pypi": False,  # PyPI 0.55.2 @ 2026-12-09 (pypi.org/simple)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -339,8 +341,10 @@ STAPEL_LIBS = {
         # can_moderate from the workspace role. 0.15.2: opt-in scoped subject
         # cards (`card_scoped`), path parameters described, four closed value
         # sets declared as enums; no migration. Floors stapel-realtime 0.2.4.
-        "pin": "0.15.2",
-        "ahead_of_pypi": False,  # PyPI 0.15.2 @ 2026-12-09 (pip index versions)
+        # 0.15.3: the attachment link finds its conversation by id and admits
+        # through the read gate, outside the active scope; no migration.
+        "pin": "0.15.3",
+        "ahead_of_pypi": False,  # PyPI 0.15.3 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse

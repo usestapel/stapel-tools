@@ -12,9 +12,10 @@
   re-checks the actor's mandate under the workspace lock; no migration).
   stapel-docs 0.10.2 → 0.11.1 (paging on the document and folder listings;
   every delegation guard reads core's context; one additive migration;
-  floors stapel-core 0.103.0). stapel-chat 0.15.0 → 0.15.2 (opt-in scoped
-  subject cards, closed value sets declared as enums; no migration; floors
-  stapel-realtime 0.2.4). stapel-realtime 0.2.3 → 0.2.4 (an accepted socket
+  floors stapel-core 0.103.0). stapel-chat 0.15.0 → 0.15.3 (opt-in scoped
+  subject cards, closed value sets declared as enums; the attachment link
+  opens outside the active scope; no migration; floors stapel-realtime
+  0.2.4). stapel-realtime 0.2.3 → 0.2.4 (an accepted socket
   closes 4401 when its token expires). stapel-notifications 0.32.0 → 0.33.0
   (the code facade and erasure by address; additive, no migration; flash
   call stays off until a provider is set). stapel-recordings 0.48.0 →
@@ -35,7 +36,7 @@
   payments of stapel-billing 0.26); all additive. The generated frontends
   change only in the pair version stamps (`package.json`,
   `nav.generated.ts`, `stapel.composition.json`).
-- **stapel-auth 0.54.1 → 0.55.1, and the scaffold opens the auth surface
+- **stapel-auth 0.54.1 → 0.55.2, and the scaffold opens the auth surface
   its own consumers call.** From 0.55 a route block whose axis is off is not
   mounted (404, absent from the schema), and the guest door
   (`AUTH_ANONYMOUS`), `AUTH_SERVICE_API_KEYS`, `AUTH_ADMIN_API`,
@@ -57,12 +58,24 @@
   longer answers its password panel with 404; forgot-password stays
   mounted only with a password door. `GET capabilities/` reports every
   axis (`password`, `admin`, `openid`, `step_up`, the new `login` and
-  `registration` fields), and `@stapel/auth-react` 0.29.0 → 0.31.0 reads
-  it: the Security page's password, two-factor and SSO panels render
-  nothing where the deployment does not mount their routes, instead of a
-  404 error. The test extra floors stapel-auth at 0.55.1, and
-  `tests/test_auth_surface_axes.py` boots a generated project and asks it
-  which routes are mounted and what `capabilities()` says.
+  `registration` fields), and `@stapel/auth-react` 0.29.0 → 0.32.0 reads
+  it: the Security page's password, two-factor, contact, QR and SSO
+  widgets and the operator console render nothing (or say the console is
+  off) where the deployment does not mount their routes, instead of a 404
+  error. 0.55.2 mounts `me/`, `logout/` and `verify/` behind any sign-in
+  door: on 0.55.0–0.55.1 a password-only project
+  (`--auth-kinds password`) had no `me/` and no server-side sign-out. The
+  test extra floors stapel-auth at 0.55.2, and
+  `tests/test_auth_surface_axes.py` boots generated e-mail-only and
+  password-only projects and checks that every Security widget whose
+  capability is open finds its route mounted.
+- **`--auth-kinds` refuses a set that cannot sign anybody in the first
+  time**: only `qr`, `passkey` and/or `magic` (QR needs a signed-in
+  device, a passkey is registered from a session, a magic link has no
+  registration axis). Add one of phone, email, password, oauth, sso. Known
+  product limits that stay allowed: `--auth-model anonymous` (guests only,
+  by design) and a password-only project, whose Security page offers no
+  e-mail or phone change because the account has no such channel.
 - **`config/scopes.py` answers chat's fan-out in one query.** The generated
   chat provider maps `scope_members` → `members_among` and
   `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a
