@@ -1,25 +1,37 @@
 # Changelog
 
-## [0.89.5] — 2026-12-02
+## [0.89.5] — 2026-12-09
 
-- **Pins:** stapel-core 0.99.5 → 0.100.0 (renders `>=0.100.0,<0.101`;
+- **Pins:** stapel-core 0.99.5 → 0.103.0 (renders `>=0.103.0,<0.104`;
   delegated tokens stay off unless a service sets `STAPEL_DELEGATION`,
-  shadow-row conflicts default to `keep_both`, new boot checks only refuse a
-  key the scaffold does not set; the siblings released alongside floor on
-  0.100.0). stapel-workspaces 0.41.0 → 0.42.0 (batch membership answers,
-  per-workspace connectors switch, reads under a delegated token write
-  nothing; additive, no migration, no generated setting changes).
-  stapel-docs 0.10.2 → 0.11.0 (paging on the document and folder listings:
-  without `limit` the same array plus `X-Docs-Has-More`; delegated
-  read-only guards; one additive migration, two listing indexes; floors
-  stapel-core 0.100.0).
+  shadow-row conflicts default to `keep_both`; 0.101 adds the config-gated
+  URL surface, 0.102 marks only broker-accepted outbox events and gives a
+  Task one terminal outcome, 0.103 the request-scoped delegation context;
+  no migration, the scaffold sets no new key). stapel-workspaces 0.41.0 →
+  0.42.1 (batch membership answers, per-workspace connectors switch; 0.42.1
+  re-checks the actor's mandate under the workspace lock; no migration).
+  stapel-docs 0.10.2 → 0.11.1 (paging on the document and folder listings;
+  every delegation guard reads core's context; one additive migration;
+  floors stapel-core 0.103.0). stapel-chat 0.15.0 → 0.15.2 (opt-in scoped
+  subject cards, closed value sets declared as enums; no migration; floors
+  stapel-realtime 0.2.4). stapel-realtime 0.2.3 → 0.2.4 (an accepted socket
+  closes 4401 when its token expires). stapel-notifications 0.32.0 → 0.33.0
+  (the code facade and erasure by address; additive, no migration; flash
+  call stays off until a provider is set). stapel-recordings 0.48.0 →
+  0.48.2 (a valid MP3 no longer fails `convert`). stapel-gdpr 0.9.4 → 0.9.6
+  (a failed archive deletion is retried instead of orphaned; one additive
+  migration; a daily `reconcile_export_store` beat entry).
 - **Frontend pins follow the stapel-react train on npm**: `@stapel/core`
   0.33.0 (`themeBootstrapScript` in `@stapel/core/dom`, additive),
   `@stapel/eslint-plugin` ^0.18.0 (`tailwind-token-classes` follows class
   maps; the antd preset the scaffold uses leaves that rule off), and the
-  pairs chat-react 0.24.0 (rooms and moderation of stapel-chat 0.15) and
-  workspaces-react 0.24.0 (membership entry of stapel-workspaces 0.41). The
-  generated nav is unchanged apart from the chat-react version stamp.
+  pairs chat-react 0.24.1 (rooms and moderation of stapel-chat 0.15),
+  workspaces-react 0.25.0 (membership entry of stapel-workspaces 0.41, the
+  connectors switch of 0.42), notifications-react 0.14.0 (inbox and quiet
+  hours of stapel-notifications 0.32) and billing-react 0.14.0 (reference
+  payments of stapel-billing 0.26); all additive. The generated frontends
+  change only in the pair version stamps (`package.json`,
+  `nav.generated.ts`, `stapel.composition.json`).
 - **`config/scopes.py` answers chat's fan-out in one query.** The generated
   chat provider maps `scope_members` → `members_among` and
   `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a

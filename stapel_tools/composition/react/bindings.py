@@ -155,7 +155,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # wallet is an account screen, never a tab of its own.
     "billing": ReactBinding(
         package="@stapel/billing-react",
-        version="0.13.0",
+        version="0.14.0",
         provider="BillingProvider",
         create_runtime="createBillingRuntime",
         register_i18n="registerBillingI18n",
@@ -201,7 +201,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.24.0",
+        version="0.24.1",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -377,7 +377,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # session) and it opens the feed entry above.
     "notifications": ReactBinding(
         package="@stapel/notifications-react",
-        version="0.13.2",
+        version="0.14.0",
         provider="NotificationsProvider",
         create_runtime="createNotificationsRuntime",
         register_i18n="registerNotificationsI18n",
@@ -514,7 +514,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # `shell_provider` around the member shell whenever this pair is in.
     "workspaces": ReactBinding(
         package="@stapel/workspaces-react",
-        version="0.24.0",
+        version="0.25.0",
         provider="WorkspacesProvider",
         create_runtime="createWorkspacesRuntime",
         register_i18n="registerWorkspacesI18n",

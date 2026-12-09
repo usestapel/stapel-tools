@@ -73,9 +73,14 @@ STAPEL_LIBS = {
         # envelopes (the contract profile-1 golden follows it). 0.100.0:
         # delegated tokens (off unless STAPEL_DELEGATION opts in), shadow-row
         # conflicts keep both rows by default; the scaffold sets neither key,
-        # and the bricks it pins floor on 0.100.0.
-        "pin": "0.100.0",
-        "ahead_of_pypi": False,  # PyPI 0.100.0 @ 2026-12-02 (pip index versions)
+        # and the bricks it pins floor on 0.100.0. 0.103.0: request-scoped
+        # delegation context (stapel-docs 0.11.1 floors on it); delegated
+        # workspace reads need stapel-workspaces >= 0.42.0, which the
+        # registry pins. 0.101.0/0.102.0: config-gated URL surface, outbox
+        # marks only broker-accepted events, one terminal Task outcome.
+        # No migration; the scaffold sets no new key.
+        "pin": "0.103.0",
+        "ahead_of_pypi": False,  # PyPI 0.103.0 @ 2026-12-09 (pip index versions)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -123,8 +128,11 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Email/push notifications",
         "default": False,
-        "pin": "0.32.0",
-        "ahead_of_pypi": False,  # PyPI 0.32.0 @ 2026-12-02 (pip index versions)
+        # 0.33.0: the code facade (deliver_code / check_code, flash call off
+        # until FLASH_CALL_PROVIDER is set) and erasure by address; additive,
+        # no migration, a host that sets nothing behaves as 0.32.
+        "pin": "0.33.0",
+        "ahead_of_pypi": False,  # PyPI 0.33.0 @ 2026-12-09 (pip index versions)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -158,9 +166,11 @@ STAPEL_LIBS = {
         # 0.41.0: phone invitations, join codes, join requests, access state
         # (additive, every new key off by default). 0.42.0: batch membership
         # answers (members_among / holders_among, which config/scopes.py's
-        # chat provider calls), per-workspace connectors switch.
-        "pin": "0.42.0",
-        "ahead_of_pypi": False,  # PyPI 0.42.0 @ 2026-12-02 (pip index versions)
+        # chat provider calls), per-workspace connectors switch. 0.42.1: the
+        # module's doors re-check the actor's mandate under the workspace
+        # lock (no migration, host service calls unchanged).
+        "pin": "0.42.1",
+        "ahead_of_pypi": False,  # PyPI 0.42.1 @ 2026-12-09 (pip index versions)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -174,8 +184,11 @@ STAPEL_LIBS = {
         "middleware": ["stapel_gdpr.guards.AccountClosureGuardMiddleware"],
         # 0.9.1: a timed-out account erasure can finish (late receipts
         # finalize it; gdpr_redrive_timeouts); 0.9.0 left it `deleting`.
-        "pin": "0.9.4",
-        "ahead_of_pypi": False,  # PyPI 0.9.4 @ 2026-11-20 (pip index versions)
+        # 0.9.6: a failed archive deletion is retried, never orphaned; one
+        # additive migration (0007), daily `reconcile_export_store` through
+        # get_gdpr_beat_schedule().
+        "pin": "0.9.6",
+        "ahead_of_pypi": False,  # PyPI 0.9.6 @ 2026-12-09 (pip index versions)
     },
     # --- second onboarding wave (2026-07-11, static-scaffold-and-config.md §2
     # follow-up): 14 sibling checkouts brought into the registry. Dict order
@@ -295,8 +308,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "WebSocket substrate (consumers, origin guard, channel-layer transport)",
         "default": False,
-        "pin": "0.2.3",
-        "ahead_of_pypi": False,  # PyPI 0.2.3 @ 2026-10-22
+        # 0.2.4: an accepted socket closes 4401 when its token expires (needs
+        # the `exp` stapel-core 0.100.0 stamps); stapel-chat 0.15.2 floors it.
+        "pin": "0.2.4",
+        "ahead_of_pypi": False,  # PyPI 0.2.4 @ 2026-12-09 (pip index versions)
         "http": False,
         "url_prefix": None,
         "extras": ["channels", "redis"],
@@ -313,9 +328,11 @@ STAPEL_LIBS = {
         # 0.15.0: access-restricted subject rooms, room topics, message
         # moderation, notifications (off by default); migrations 0010-0012
         # only add columns. config/scopes.py answers holds_capability and
-        # can_moderate from the workspace role.
-        "pin": "0.15.0",
-        "ahead_of_pypi": False,  # PyPI 0.15.0 @ 2026-12-02 (pip index versions)
+        # can_moderate from the workspace role. 0.15.2: opt-in scoped subject
+        # cards (`card_scoped`), path parameters described, four closed value
+        # sets declared as enums; no migration. Floors stapel-realtime 0.2.4.
+        "pin": "0.15.2",
+        "ahead_of_pypi": False,  # PyPI 0.15.2 @ 2026-12-09 (pip index versions)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -345,9 +362,10 @@ STAPEL_LIBS = {
         "default": False,
         # 0.11.0: paging on the document/folder listings (no `limit` keeps
         # the bare array plus `X-Docs-Has-More`), delegated read-only guards,
-        # one additive migration (listing indexes). Floors stapel-core 0.100.0.
-        "pin": "0.11.0",
-        "ahead_of_pypi": False,  # PyPI 0.11.0 @ 2026-12-02 (pip index versions)
+        # one additive migration (listing indexes). 0.11.1: every delegation
+        # guard reads core's request-scoped context; floors stapel-core 0.103.0.
+        "pin": "0.11.1",
+        "ahead_of_pypi": False,  # PyPI 0.11.1 @ 2026-12-09 (pip index versions)
         "http": True,
         "url_prefix": "docs/",
         "requires": [],
@@ -419,8 +437,9 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Recording lifecycle, normalization & transcription",
         "default": False,
-        "pin": "0.48.0",
-        "ahead_of_pypi": False,  # PyPI 0.48.0 @ 2026-12-02 (pip index versions): paged list
+        # 0.48.2: a valid MP3 no longer fails convert on its temp file name.
+        "pin": "0.48.2",
+        "ahead_of_pypi": False,  # PyPI 0.48.2 @ 2026-12-09 (pip index versions)
         "http": True,
         "url_prefix": "recordings/",
         # Workspaces optional: without it the generated settings declare
