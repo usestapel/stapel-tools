@@ -199,13 +199,13 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
     ),
-    # Held at 0.24.1: 0.25.0 adds the peer `@stapel/permissions-react`
-    # (`>=0.1.0 <1.0.0`, `npm view @stapel/chat-react@0.25.0
-    # peerDependencies`), which the scaffold neither binds nor installs, so
-    # moving the pin is an ERESOLVE until permissions-react is bound.
+    # 0.25.0 adds the peer `@stapel/permissions-react` (`>=0.1.0 <1.0.0`):
+    # the scaffold does not pin it, npm installs the peer (0.1.1, whose own
+    # peers `@stapel/core >=0.34.0` and `@stapel/tokens-antd >=0.23.0` the
+    # pins below satisfy), and check_npm_peer_graph lists it as unpinned.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.24.1",
+        version="0.25.0",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",

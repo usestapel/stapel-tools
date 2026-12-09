@@ -42,9 +42,12 @@ accepted), and a generated project's sign-in doors follow stapel-auth
   hours of stapel-notifications 0.32) and billing-react 0.14.0 (reference
   payments of stapel-billing 0.26); all additive. The generated frontends
   change only in the pair version stamps (`package.json`,
-  `nav.generated.ts`, `stapel.composition.json`). chat-react stays at
-  0.24.1: 0.25.0 adds the peer `@stapel/permissions-react`, which the
-  scaffold does not bind yet.
+  `nav.generated.ts`, `stapel.composition.json`). chat-react 0.24.1 →
+  0.25.0 (the notification ask moves onto `@stapel/permissions-react`, a
+  new peer npm installs; the nav manifest is unchanged) and
+  `@stapel/eslint-plugin` ^0.19.0 (`stapel/interaction-needs-event`
+  extends the analytics-event rule from clicks to every interaction); CI's
+  `--registry` stale-pin gate refuses either behind npm.
 - **stapel-auth 0.54.1 → 0.55.2, and the scaffold opens the auth surface
   its own consumers call.** From 0.55 a route block whose axis is off is not
   mounted (404, absent from the schema), and the guest door

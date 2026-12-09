@@ -375,7 +375,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/chat-react",
-          "version": "0.24.1",
+          "version": "0.25.0",
           "released": true,
           "entries": [
             "chat.conversations"

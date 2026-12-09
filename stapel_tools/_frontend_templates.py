@@ -81,7 +81,7 @@ PACKAGE_JSON = """\
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@stapel/eslint-plugin": "^0.18.0",
+    "@stapel/eslint-plugin": "^0.19.0",
     "@stapel/tokens": "^0.9.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
@@ -4216,7 +4216,7 @@ def render_public_modules_tsx(
 # 0.13.0 still finds nothing to flag in the generated container.
 PUBLIC_DEV_DEPS = {
     "@eslint/js": "^9.30.0",
-    "@stapel/eslint-plugin": "^0.18.0",
+    "@stapel/eslint-plugin": "^0.19.0",
     "@stapel/tokens": "^0.9.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
