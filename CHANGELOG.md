@@ -18,11 +18,14 @@
   closes 4401 when its token expires). stapel-notifications 0.32.0 → 0.33.0
   (the code facade and erasure by address; additive, no migration; flash
   call stays off until a provider is set). stapel-recordings 0.48.0 →
-  0.48.2 (a valid MP3 no longer fails `convert`). stapel-gdpr 0.9.4 → 0.9.6
+  0.48.3 (a valid MP3 no longer fails `convert`; a run resumed weeks after
+  it failed no longer overflows the latency column at finalize; no
+  migration). stapel-gdpr 0.9.4 → 0.9.6
   (a failed archive deletion is retried instead of orphaned; one additive
   migration; a daily `reconcile_export_store` beat entry).
 - **Frontend pins follow the stapel-react train on npm**: `@stapel/core`
-  0.33.0 (`themeBootstrapScript` in `@stapel/core/dom`, additive),
+  0.34.0 (`themeBootstrapScript` in `@stapel/core/dom` from 0.33; every
+  pair's client refreshes the session on 401 from 0.34; additive),
   `@stapel/eslint-plugin` ^0.18.0 (`tailwind-token-classes` follows class
   maps; the antd preset the scaffold uses leaves that rule off), and the
   pairs chat-react 0.24.1 (rooms and moderation of stapel-chat 0.15),
@@ -32,7 +35,7 @@
   payments of stapel-billing 0.26); all additive. The generated frontends
   change only in the pair version stamps (`package.json`,
   `nav.generated.ts`, `stapel.composition.json`).
-- **stapel-auth 0.54.1 → 0.55.0, and the scaffold opens the auth surface
+- **stapel-auth 0.54.1 → 0.55.1, and the scaffold opens the auth surface
   its own consumers call.** From 0.55 a route block whose axis is off is not
   mounted (404, absent from the schema), and the guest door
   (`AUTH_ANONYMOUS`), `AUTH_SERVICE_API_KEYS`, `AUTH_ADMIN_API`,
@@ -47,6 +50,19 @@
   verify tokens locally and call neither. A project with none of these
   consumers renders nothing new, and an explicit `--module-config` value
   wins. The sign-in doors keep coming from the posture and `--auth-kinds`.
+  0.55.1 mounts the Security page's password routes (`password/methods/`,
+  `password/change/*`) whatever the password doors
+  (`AUTH_PASSWORD_MANAGEMENT`, on by default, never rendered), so an
+  e-mail-code project (`--auth-model internal --auth-kinds email`) no
+  longer answers its password panel with 404; forgot-password stays
+  mounted only with a password door. `GET capabilities/` reports every
+  axis (`password`, `admin`, `openid`, `step_up`, the new `login` and
+  `registration` fields), and `@stapel/auth-react` 0.29.0 → 0.31.0 reads
+  it: the Security page's password, two-factor and SSO panels render
+  nothing where the deployment does not mount their routes, instead of a
+  404 error. The test extra floors stapel-auth at 0.55.1, and
+  `tests/test_auth_surface_axes.py` boots a generated project and asks it
+  which routes are mounted and what `capabilities()` says.
 - **`config/scopes.py` answers chat's fan-out in one query.** The generated
   chat provider maps `scope_members` → `members_among` and
   `capability_holders` → `holders_among` (stapel-workspaces 0.42), so a

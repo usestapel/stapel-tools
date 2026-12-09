@@ -184,6 +184,8 @@ def merge_auth_axes(
 #: From stapel-auth 0.55 a route block whose axis is off is not mounted (404,
 #: absent from the schema), and these axes are off in the library. The
 #: scaffold turns one on only when it also generates the screen that calls it.
+#: The Security page (``auth.security``) needs no entry: its password panel
+#: rides ``AUTH_PASSWORD_MANAGEMENT``, on by default (see below).
 ADMIN_SCREEN_AXES: dict[str, str] = {
     "admin.service_keys": "AUTH_SERVICE_API_KEYS",
     "admin.staff_roles": "AUTH_ADMIN_API",
@@ -196,6 +198,21 @@ ADMIN_SCREEN_AXES: dict[str, str] = {
 #: generated services verify tokens locally with the shared JWT key and call
 #: neither.
 SPLIT_AUTH_SERVICE_AXES: tuple[str, ...] = ("AUTH_SERVICE_API_KEYS", "AUTH_ADMIN_API")
+
+#: Surface axis -> the ``GET capabilities/`` key that reports it (stapel-auth
+#: 0.55.1 reports each of its 37 axes under exactly one key). The scaffold
+#: never renders ``AUTH_PASSWORD_MANAGEMENT``: it is on in the library, and
+#: from 0.55.1 it alone mounts the Security page's password routes
+#: (``password/methods/``, ``password/change/*``), whatever the password
+#: doors. Forgot-password has no axis of its own: ``password.reset`` is on
+#: exactly while password sign-in or password registration is.
+SURFACE_CAPABILITY_KEYS: dict[str, tuple[str, str]] = {
+    "AUTH_ADMIN_API": ("admin", "api"),
+    "AUTH_SERVICE_API_KEYS": ("admin", "service_api_keys"),
+    "AUTH_OPENID_DISCOVERY": ("openid", "discovery"),
+    "AUTH_TOKEN_INTROSPECTION": ("openid", "introspection"),
+    "AUTH_PASSWORD_MANAGEMENT": ("password", "management"),
+}
 
 
 def surface_axes(

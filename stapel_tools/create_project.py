@@ -100,9 +100,12 @@ STAPEL_LIBS = {
         # guest, phone, OAuth, SSO, QR, passkey and magic-link doors plus four
         # surface axes are off by default; the scaffold states the doors (the
         # posture) and opens the surface its own screens and guest-keyed
-        # writes call (_auth_model.surface_axes). No migration.
-        "pin": "0.55.0",
-        "ahead_of_pypi": False,  # PyPI 0.55.0 @ 2026-12-09 (pip index versions)
+        # writes call (_auth_model.surface_axes). No migration. 0.55.1: the
+        # password management routes (methods, change, forced change) are
+        # mounted with password login off (AUTH_PASSWORD_MANAGEMENT, default
+        # on), and capabilities() reports every axis.
+        "pin": "0.55.1",
+        "ahead_of_pypi": False,  # PyPI 0.55.1 @ 2026-12-09 (pip index versions)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -443,8 +446,10 @@ STAPEL_LIBS = {
         "description": "Recording lifecycle, normalization & transcription",
         "default": False,
         # 0.48.2: a valid MP3 no longer fails convert on its temp file name.
-        "pin": "0.48.2",
-        "ahead_of_pypi": False,  # PyPI 0.48.2 @ 2026-12-09 (pip index versions)
+        # 0.48.3: a resumed run measures its latency from the resume and the
+        # value is bounded, so finalize no longer overflows the column.
+        "pin": "0.48.3",
+        "ahead_of_pypi": False,  # PyPI 0.48.3 @ 2026-12-09 (pypi.org/simple)
         "http": True,
         "url_prefix": "recordings/",
         # Workspaces optional: without it the generated settings declare
@@ -1126,7 +1131,11 @@ FRONTEND_REACT_CORE_DEPS = {
     #
     # 0.33.0 (2026-12-02): `npm view @stapel/core version` -> 0.33.0, additive
     # (`themeBootstrapScript` in `@stapel/core/dom`).
-    "@stapel/core": "0.33.0",
+    #
+    # 0.34.0 (2026-12-09): `npm view @stapel/core version` -> 0.34.0, the minor
+    # where every pair's client refreshes the session on 401 (the auth seam);
+    # `@stapel/auth-react` 0.30.0 and later peer `>=0.34.0`.
+    "@stapel/core": "0.34.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has

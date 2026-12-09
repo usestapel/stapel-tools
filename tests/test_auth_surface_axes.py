@@ -2,8 +2,15 @@
 guest door, admin API and service keys are off by default. The scaffold opens
 exactly what its own consumers call: the admin screens the generated SPA
 routes, and the guest door where a selected module admits guest-keyed writes.
-Nothing else, and an explicit --module-config value wins."""
+Nothing else, and an explicit --module-config value wins.
+
+From 0.55.1 the Security page's password panel no longer depends on password
+sign-in (``AUTH_PASSWORD_MANAGEMENT``, on by default), and ``capabilities()``
+reports every axis; the live test asks a generated project both."""
+import importlib.util
 import json
+import os
+import subprocess
 import sys
 
 import pytest
@@ -12,6 +19,7 @@ from stapel_tools import new_service
 from stapel_tools._auth_model import (
     ADMIN_SCREEN_AXES,
     SPLIT_AUTH_SERVICE_AXES,
+    SURFACE_CAPABILITY_KEYS,
     merge_surface_axes,
     surface_axes,
 )
@@ -107,3 +115,102 @@ def test_split_auth_service_opens_its_admin_surface(monkeypatch, apps, expected)
     new_service.main()
     got = (seen["module_config"] or {}).get("auth")
     assert got == expected, json.dumps(seen["module_config"])
+
+
+_HAVE = all(importlib.util.find_spec(m) for m in ("stapel_auth", "celery"))
+_needs_auth = pytest.mark.skipif(
+    not _HAVE, reason="stapel-auth/celery not importable (CI's test extra installs both)",
+)
+
+
+@_needs_auth
+def test_every_axis_named_here_is_a_library_axis():
+    import stapel_auth
+
+    doc = os.path.join(os.path.dirname(stapel_auth.__file__), "docs", "capabilities.json")
+    with open(doc) as fh:
+        axes = {a["key"]: a for a in json.load(fh)["axes"]}
+    named = {*ADMIN_SCREEN_AXES.values(), *SPLIT_AUTH_SERVICE_AXES, *SURFACE_CAPABILITY_KEYS}
+    assert named <= set(axes), sorted(named - set(axes))
+    # The scaffold leaves password management to the library default.
+    assert axes["AUTH_PASSWORD_MANAGEMENT"]["default"] is True
+
+
+_PROBE = r"""
+import json
+import django
+django.setup()
+from django.test import Client
+from django.urls import NoReverseMatch, reverse
+def mounted(name):
+    try:
+        reverse(name)
+    except NoReverseMatch:
+        return False
+    return True
+cap = Client(HTTP_HOST="localhost").get(reverse("capabilities")).json()
+print(json.dumps({
+    "cap": cap,
+    "routes": {n: mounted(n) for n in (
+        "password_methods", "password_change", "password_change_otp_request",
+        "password_forced_change", "password_login", "password_reset_email_request",
+        "staff-roles", "sso_orgs", "oauth2_introspect", "openid-configuration",
+    )},
+}))
+"""
+
+
+def _probe(tmp_path, **kw) -> dict:
+    create_project(
+        name="sec", project_type="minimal", title="Sec", url="https://sec.example",
+        company_name="X", company_email="x@sec.example", modules=["core", "auth"],
+        output_dir=tmp_path, use_submodules=False, init_git=False,
+        auth_model="internal", auth_kinds="email", posture="prototype", **kw,
+    )
+    project = tmp_path / "sec"
+    env = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings",
+           "PYTHONPATH": str(project)}
+    env.pop("CELERY_BROKER_URL", None)
+    result = subprocess.run(
+        [sys.executable, "-c", _PROBE], cwd=project, env=env,
+        capture_output=True, text=True, timeout=300,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-4000:]
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+@_needs_auth
+def test_security_page_routes_live_without_password_sign_in(tmp_path):
+    """An in-house tool that signs in by e-mail code: password login and
+    registration are off, the admin screens' axes are on. The Security page's
+    password panel is served (0.55.0 answered 404 here), forgot-password is
+    not, and capabilities() says exactly that."""
+    axes = surface_axes(screens=set(ADMIN_SCREEN_AXES))
+    got = _probe(tmp_path, module_config={"auth": axes})
+    cap, routes = got["cap"], got["routes"]
+    assert cap["login"]["password"] is False
+    for route in ("password_methods", "password_change", "password_change_otp_request",
+                  "password_forced_change"):
+        assert routes[route] is True, route
+    assert routes["password_login"] is False
+    assert routes["password_reset_email_request"] is False
+    assert cap["password"] == {"management": True, "reset": False}
+    assert cap["admin"] == {"api": True, "service_api_keys": True}
+    assert cap["openid"] == {"discovery": False, "introspection": False}
+    assert routes["staff-roles"] is True
+    assert routes["sso_orgs"] is False
+    assert routes["oauth2_introspect"] is False
+    assert routes["openid-configuration"] is False
+    # Every axis the scaffold reasons about has its key, and it follows the axis.
+    for axis, (group, key) in SURFACE_CAPABILITY_KEYS.items():
+        expected = axes.get(axis, axis == "AUTH_PASSWORD_MANAGEMENT")
+        assert cap[group][key] is expected, axis
+
+
+@_needs_auth
+def test_inversion_password_management_off_closes_the_panel_routes(tmp_path):
+    got = _probe(tmp_path, module_config={"auth": {"AUTH_PASSWORD_MANAGEMENT": False}})
+    assert got["cap"]["password"]["management"] is False
+    assert got["routes"]["password_methods"] is False
+    assert got["routes"]["password_change"] is False
+    assert got["cap"]["admin"] == {"api": False, "service_api_keys": False}
