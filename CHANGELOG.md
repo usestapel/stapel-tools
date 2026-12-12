@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.91.0] — 2026-12-12
+
+Minor: MIG004 refuses a NOT NULL column with only a Python default, which
+0.90.0 accepted.
+
 ### Changed — MIG004: a NOT NULL column passes only when the database can fill it
 
 A Python-level `default=` no longer satisfies MIG004. Django uses that
