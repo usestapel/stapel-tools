@@ -78,6 +78,31 @@ so a shallow CI clone with no tags gets the same answer as a laptop.
 - **`CreateModelIfAbsent`** and similar `CreateModel` subclasses count as
   creating the table.
 
+### Changed — registry pins follow PyPI and npm
+
+- **Pins:** stapel-core 0.103.0 → 0.104.0 (`gated_urls(outside_canon=…)`
+  and the INFO check `stapel_core.mounts.I001`; additive, no migration).
+  stapel-auth 0.55.2 → 0.57.0 (0.56 adds the OAuth 2.1 authorization
+  server behind `AUTH_OAUTH_SERVER`, off and not turned on by the
+  scaffold, plus one additive migration; 0.57 reads the lockout tiers from
+  `LOCKOUT_THRESHOLDS` / `LOCKOUT_WINDOW`, defaults unchanged).
+  stapel-billing 0.26.0 → 0.28.0 (recipient and desk frozen on the
+  payment, migration `0012` with database defaults; payment calls refuse
+  to run inside a caller's transaction). stapel-cdn 0.31.4 → 0.32.0 (a
+  private document downloads under its original name; no migration).
+  stapel-notifications 0.33.0 → 0.34.1 (route axes: feed and push devices,
+  which the bell and the push pane call, stay on; inbox and preferences
+  are off by default; 0.34.1 gives `notificationlog.reason` a database
+  default). stapel-workspaces 0.42.1 → 0.43.1 (route axes: email
+  invitations stay on, phone invitations, my invitations and join codes
+  are off by default; 0.43.1 gives the invitation columns database
+  defaults). stapel-chat 0.15.4 → 0.17.0 (the location attachment, off;
+  `reply_preview`, a message by id and `GET capabilities`; no migration).
+- **Frontend pins follow npm:** `@stapel/chat-react` 0.25.0 → 0.26.0,
+  `@stapel/cdn-react` 0.9.0 → 0.9.1 and `@stapel/image` 0.4.2 → 0.5.0
+  (chat-react 0.26.0 peers `@stapel/image >=0.5.0`). The generated
+  frontends change only in the pair version stamps.
+
 ## [0.90.0] — 2026-12-09
 
 Minor, for two behaviour changes a caller can trip on: `--auth-kinds`

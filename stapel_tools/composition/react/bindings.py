@@ -194,7 +194,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.9.0",
+        version="0.9.1",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
@@ -203,9 +203,11 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # the scaffold does not pin it, npm installs the peer (0.1.1, whose own
     # peers `@stapel/core >=0.34.0` and `@stapel/tokens-antd >=0.23.0` the
     # pins below satisfy), and check_npm_peer_graph lists it as unpinned.
+    # 0.26.0 raises its `@stapel/image` peer to `>=0.5.0 <1.0.0`, which
+    # FRONTEND_IMAGE_VERSION 0.5.0 meets.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.25.0",
+        version="0.26.0",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",

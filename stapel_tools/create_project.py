@@ -78,9 +78,10 @@ STAPEL_LIBS = {
         # workspace reads need stapel-workspaces >= 0.42.0, which the
         # registry pins. 0.101.0/0.102.0: config-gated URL surface, outbox
         # marks only broker-accepted events, one terminal Task outcome.
-        # No migration; the scaffold sets no new key.
-        "pin": "0.103.0",
-        "ahead_of_pypi": False,  # PyPI 0.103.0 @ 2026-12-09 (pip index versions)
+        # No migration; the scaffold sets no new key. 0.104.0: gated_urls
+        # outside_canon and the INFO check mounts.I001 (additive, no migration).
+        "pin": "0.104.0",
+        "ahead_of_pypi": False,  # PyPI 0.104.0 @ 2026-12-12 (pypi.org JSON)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -105,9 +106,12 @@ STAPEL_LIBS = {
         # mounted with password login off (AUTH_PASSWORD_MANAGEMENT, default
         # on), and capabilities() reports every axis. 0.55.2: me/, logout/
         # and verify/ follow any sign-in door (a password-only project had
-        # neither /me/ nor /logout/ on 0.55.0-0.55.1).
-        "pin": "0.55.2",
-        "ahead_of_pypi": False,  # PyPI 0.55.2 @ 2026-12-09 (pypi.org/simple)
+        # neither /me/ nor /logout/ on 0.55.0-0.55.1). 0.56.0: the OAuth 2.1
+        # authorization server behind AUTH_OAUTH_SERVER (off; the scaffold does
+        # not turn it on), one additive migration (0031). 0.57.0: lockout
+        # tiers from LOCKOUT_THRESHOLDS / LOCKOUT_WINDOW (defaults unchanged).
+        "pin": "0.57.0",
+        "ahead_of_pypi": False,  # PyPI 0.57.0 @ 2026-12-12 (pypi.org JSON)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -120,8 +124,11 @@ STAPEL_LIBS = {
         "default": False,
         # 0.26.0: reference payments and the provider registry; every new
         # setting defaults off, so the rendered settings do not change.
-        "pin": "0.26.0",
-        "ahead_of_pypi": False,  # PyPI 0.26.0 @ 2026-12-02 (pip index versions)
+        # 0.28.0: the recipient and desk frozen on the payment (migration
+        # 0012, expand-only, database defaults); payment calls refuse to run
+        # inside a caller's transaction.
+        "pin": "0.28.0",
+        "ahead_of_pypi": False,  # PyPI 0.28.0 @ 2026-12-12 (pypi.org JSON)
     },
     "cdn": {
         "repo": "https://github.com/usestapel/stapel-cdn.git",
@@ -130,9 +137,10 @@ STAPEL_LIBS = {
         "description": "File uploads & CDN",
         "default": False,
         # 0.31.4: a voice note is served with its audio Content-Type; no
-        # migration, no new setting.
-        "pin": "0.31.4",
-        "ahead_of_pypi": False,  # PyPI 0.31.4 @ 2026-12-10 (pypi.org JSON)
+        # migration, no new setting. 0.32.0: a private document downloads
+        # under its original name; .3gp/.m4v accepted; no migration.
+        "pin": "0.32.0",
+        "ahead_of_pypi": False,  # PyPI 0.32.0 @ 2026-12-10 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -143,8 +151,12 @@ STAPEL_LIBS = {
         # 0.33.0: the code facade (deliver_code / check_code, flash call off
         # until FLASH_CALL_PROVIDER is set) and erasure by address; additive,
         # no migration, a host that sets nothing behaves as 0.32.
-        "pin": "0.33.0",
-        "ahead_of_pypi": False,  # PyPI 0.33.0 @ 2026-12-09 (pip index versions)
+        # 0.34.0: route axes; feed and push devices stay on (the bell and the
+        # push pane the scaffold mounts), inbox and preferences default off.
+        # 0.34.1: migration 0016 gives notificationlog.reason a database
+        # default.
+        "pin": "0.34.1",
+        "ahead_of_pypi": False,  # PyPI 0.34.1 @ 2026-12-12 (pypi.org JSON)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -180,9 +192,12 @@ STAPEL_LIBS = {
         # answers (members_among / holders_among, which config/scopes.py's
         # chat provider calls), per-workspace connectors switch. 0.42.1: the
         # module's doors re-check the actor's mandate under the workspace
-        # lock (no migration, host service calls unchanged).
-        "pin": "0.42.1",
-        "ahead_of_pypi": False,  # PyPI 0.42.1 @ 2026-12-09 (pip index versions)
+        # lock (no migration, host service calls unchanged). 0.43.0: route
+        # axes; email invitations stay on, phone invitations, my invitations
+        # and join codes default off; GET v1/capabilities. 0.43.1: migration
+        # 0015 gives the invitation columns database defaults.
+        "pin": "0.43.1",
+        "ahead_of_pypi": False,  # PyPI 0.43.1 @ 2026-12-12 (pypi.org JSON)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -346,9 +361,12 @@ STAPEL_LIBS = {
         # 0.15.3: the attachment link finds its conversation by id and admits
         # through the read gate, outside the active scope; no migration.
         # 0.15.4: an attachment described before the CDN measured it is not
-        # cached as final; no migration, no wire change.
-        "pin": "0.15.4",
-        "ahead_of_pypi": False,  # PyPI 0.15.4 @ 2026-12-10 (pypi.org JSON)
+        # cached as final; no migration, no wire change. 0.16.0: the location
+        # attachment (LOCATION_ATTACHMENTS, off; AttachmentResponse.key is
+        # nullable). 0.17.0: reply_preview, a message by id and
+        # GET capabilities; no migration, no setting.
+        "pin": "0.17.0",
+        "ahead_of_pypi": False,  # PyPI 0.17.0 @ 2026-12-10 (pypi.org JSON)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -1393,7 +1411,9 @@ FRONTEND_IMAGE_PACKAGE = "@stapel/image"
 # still resolvable — but the pin follows the registry, not the floor: a
 # generated project that installs the pairs' own image renderer at a version
 # BELOW what those pairs ship against gets two copies of it in the tree.
-FRONTEND_IMAGE_VERSION = "0.4.2"
+# 0.5.0 (`npm view @stapel/image dist-tags`, 2026-12-12): chat-react 0.26.0
+# peers `">=0.5.0 <1.0.0"`.
+FRONTEND_IMAGE_VERSION = "0.5.0"
 
 
 # Broker per project type: minimal never gets one, microservices requires one
