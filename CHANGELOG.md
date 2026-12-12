@@ -34,11 +34,19 @@ migration it writes from now on is graded in full. Nothing here reads git,
 so a shallow CI clone with no tags gets the same answer as a laptop.
 
 - **Published fleet migrations** whose Python-only default predates this
-  rule are listed in `stapel_tools/_mig004_published.py`: 160
-  (app label, migration, model.field) triples, taken from each library's
-  newest published tag. MIG004 does not report them. The list names
-  fields, not apps or number ranges, so a new migration (or a new field
-  added to an old one) is never covered. The list only ever shrinks.
+  rule are listed in `stapel_tools/_mig004_published.py`. The list has 160
+  (app label, migration, model.field) entries. 159 are the findings on each
+  library's newest published tag. The 160th is notifications 0015
+  `notificationlog.reason`, already fixed forward in 0.34.1. MIG004 does
+  not report listed entries. The list names fields, not apps or number
+  ranges, so a new migration (or a new field added to an old one) is never
+  covered. Nothing is added to it.
+- **Not reported does not mean safe.** The 159 listed columns still have
+  no database default. A process running a release older than the column
+  (a rollback, or a laggard during a deploy) fails every INSERT into that
+  table. Each library fixes this forward with an `AlterField` that adds
+  `db_default` (same value). That migration also stops the entry from
+  mattering.
 - **Projects and repos outside that list** record their history in
   pyproject.toml. Migrations numbered at or below the app's entry are not
   graded by MIG004:
@@ -51,9 +59,24 @@ so a shallow CI clone with no tags gets the same answer as a laptop.
   `stapel-migration-lint . --write-baseline` writes it: for every app that
   still has a MIG004 finding it records the app's newest migration number
   in the nearest pyproject.toml (the file and table are created when
-  absent). An entry never moves down, and other keys are kept. Run it once
-  on upgrade, review the diff, and commit it. A malformed entry is a usage
-  error (exit 2).
+  absent). An entry never moves down, and other keys and trailing comments
+  are kept. The new text is read back with tomllib before the file is
+  written. A layout it cannot place the line in safely is refused with
+  exit 2, and the file is left untouched. Run it once on upgrade, **on the
+  published main** (on a feature branch it would record your own
+  unreleased defect as history), review the diff, and commit it.
+- **Configuration errors exit 2:**
+  - a malformed baseline (not a table, a non-integer, a negative number,
+    or a float such as `1.9`);
+  - `tool.stapel.migration_lint` or `tool.stapel` that is not a table;
+  - unreadable TOML;
+  - a path that does not exist.
+- **Where the baseline is read from:** the nearest pyproject.toml within
+  the enclosing git checkout. Outside any checkout, only the linted
+  directory's own pyproject.toml is read; an ancestor directory's file
+  never configures the lint.
+- **`CreateModelIfAbsent`** and similar `CreateModel` subclasses count as
+  creating the table.
 
 ## [0.90.0] — 2026-12-09
 

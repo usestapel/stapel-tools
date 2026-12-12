@@ -555,7 +555,22 @@ stapel-tools, and any other project records its history once with
 `stapel-migration-lint . --write-baseline`, which writes
 `[tool.stapel.migration_lint] mig004_baseline = { "<app_label>" = "<number>" }`
 to pyproject.toml (migrations numbered at or below it are not graded; no git
-needed). MIG005 both phase markers on one file
+needed; run it on the published main, not on a branch carrying a fresh
+defect). Unreported history is still a rollback risk: those columns have no
+database default until the library ships an `AlterField` adding
+`db_default`.
+
+*What MIG004 does not see:*
+- A field or `null=` held in a variable, or built by a helper. The AST
+  reads only literal keyword arguments, so an unknown `null` is not graded.
+- Columns added or altered with `RunSQL`.
+- A later migration that removes the `db_default` a fix-forward added.
+  The fix-forward still counts.
+- Whether a `RunPython` really backfills the tightened column. Any
+  data-carrying `RunPython` before the `AlterField` is accepted as the
+  backfill.
+
+MIG005 both phase markers on one file
 (contradictory claims — neither licenses the destructive op).
 
 **Two phase markers, two different claims** — pick one, never both:

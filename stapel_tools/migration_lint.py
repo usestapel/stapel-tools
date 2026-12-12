@@ -63,14 +63,21 @@ MIG004  a NOT NULL column the database cannot fill → ERROR. Two shapes:
         AlterField of the same field that adds ``db_default`` (or
         ``null=True``) clears the AddField's finding.
 
-        History is not graded, and no git is consulted to tell history
+        History is not reported, and no git is consulted to tell history
         apart. Two sources say what counts as history: the published fleet
         migrations listed in ``stapel_tools._mig004_published`` (exact
         app/migration/field triples, so no configuration is needed), and
         ``[tool.stapel.migration_lint] mig004_baseline = {"<app_label>" =
         "<number>"}`` in the nearest pyproject.toml (migrations numbered
-        at or below it). ``--write-baseline`` records the newest migration
-        number of every app that still has a finding.
+        at or below it; outside a git checkout only the linted directory's
+        own pyproject.toml is read). Not reporting is not the same as safe:
+        those columns still have no database default, so a rollback to a
+        release that does not know them fails its INSERTs today. The fix is
+        forward — an AlterField that adds ``db_default`` — and it also
+        clears the finding. ``--write-baseline`` records the newest
+        migration number of every app that still has a finding; run it on
+        the published main, or it records your own unreleased defect as
+        history.
 
         Exempt: a model created in the same file, or — with ``--base-sha``
         — in any migration file new since the base (a new table has no N-1
@@ -153,13 +160,16 @@ would have to reverse the irreversible migration. No irreversible migrations
 → floor is ``"zero"`` (the whole app history rolls back).
 
 Exit codes: 0 clean (warnings allowed), 1 errors (``--strict`` promotes
-warnings to errors), 2 usage/environment errors.
+warnings to errors), 2 usage/environment errors: a path that does not
+exist, an unreadable base sha, an unreadable or malformed pyproject.toml
+configuration, or a baseline ``--write-baseline`` cannot place safely.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import copy
 import json
 import os
 import re
@@ -204,6 +214,16 @@ _NO_INSERT_VALUE_FIELDS = frozenset({
     "ManyToManyField", "GeneratedField",
     "AutoField", "BigAutoField", "SmallAutoField",
 })
+
+class UsageError(SystemExit):
+    """A configuration or invocation error: exit status 2, with a message.
+    ``str()`` is the message; ``main`` prints it and returns 2."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+        self.code = 2
+
 
 #: sentinel — a value the AST could not resolve to a constant
 UNKNOWN = object()
@@ -285,6 +305,8 @@ class AppScan:
     label: str
     app_dir: Path
     migrations: list  # list[MigrationScan], ordered by name
+    #: the pyproject.toml whose ``mig004_baseline`` applies (None: none)
+    pyproject: Optional[Path] = None
 
     @property
     def watermark(self) -> str:
@@ -377,7 +399,9 @@ def _parse_operation(node) -> tuple[list, bool]:
     line = node.lineno
     kw = _kwargs(node)
 
-    if kind == "CreateModel":
+    if kind.startswith("CreateModel") or kind.endswith("CreateModel"):
+        # CreateModelIfAbsent and similar subclasses create the table too.
+        kind = "CreateModel"
         name = _str_arg(node, 0, "name")
         fields_node = _arg(node, 1, "fields")
         fields = []
@@ -594,7 +618,7 @@ def _git_root(path: Path) -> Optional[Path]:
 def _base_tree(git_root: Path, sha: str) -> set:
     result = _git(git_root, "ls-tree", "-r", "--name-only", sha)
     if result.returncode != 0:
-        raise SystemExit(
+        raise UsageError(
             f"Error: cannot read tree at base sha {sha!r} in {git_root}: "
             f"{result.stderr.strip()}"
         )
@@ -664,47 +688,86 @@ def _migration_number(name: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
-def find_pyproject(start: Path) -> Optional[Path]:
-    """The nearest pyproject.toml at or above ``start``, not crossing the
-    enclosing git checkout's root."""
+_BASELINE_VALUE_RE = re.compile(r"^(\d+)(?:_\w*)?$")
+
+
+def _git_checkout_root(start: Path) -> Optional[Path]:
+    """The directory holding ``.git`` at or above ``start`` (a filesystem
+    look, no git command)."""
+    for current in (start, *start.parents):
+        if (current / ".git").exists():
+            return current
+    return None
+
+
+def find_pyproject(start: Path, lint_root: Optional[Path] = None) -> Optional[Path]:
+    """The nearest pyproject.toml at or above ``start``, searching no
+    higher than the enclosing git checkout's root — or, outside any
+    checkout, no higher than ``lint_root`` (the path being linted), so a
+    stray pyproject.toml in some ancestor directory never configures it."""
     current = start.resolve()
+    bound = _git_checkout_root(current)
+    if bound is None:
+        bound = (lint_root or start).resolve()
+        if bound != current and bound not in current.parents:
+            bound = current
     while True:
         candidate = current / "pyproject.toml"
         if candidate.is_file():
             return candidate
-        if (current / ".git").exists() or current.parent == current:
+        if current == bound or current.parent == current:
             return None
         current = current.parent
 
 
-def load_baseline(pyproject: Optional[Path]) -> dict:
-    """``{app_label: highest grandfathered migration number}`` from
-    ``[tool.stapel.migration_lint] mig004_baseline``; {} when absent."""
-    if pyproject is None:
-        return {}
-    try:
-        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise SystemExit(f"Error: cannot read {pyproject}: {exc}")
+def _config_table(data: dict, where: Path) -> dict:
     table = data
-    for key in CONFIG_TABLE:
-        table = table.get(key, {}) if isinstance(table, dict) else {}
-    raw = table.get(BASELINE_KEY, {}) if isinstance(table, dict) else {}
+    for depth, key in enumerate(CONFIG_TABLE):
+        table = table.get(key, {})
+        if not isinstance(table, dict):
+            dotted = ".".join(CONFIG_TABLE[: depth + 1])
+            raise UsageError(f"Error: {where}: {dotted} must be a table, not {table!r}")
+    return table
+
+
+def _parse_baseline(data: dict, where: Path) -> dict:
+    raw = _config_table(data, where).get(BASELINE_KEY, {})
     if not isinstance(raw, dict):
-        raise SystemExit(
-            f"Error: {pyproject}: {BASELINE_KEY} must be a table "
-            f'{{"<app_label>" = "<migration number>"}}'
+        raise UsageError(
+            f"Error: {where}: {BASELINE_KEY} must be a table "
+            f'{{ "<app_label>" = "<migration number>" }}, not {raw!r}'
         )
     baseline = {}
     for label, value in raw.items():
-        number = value if isinstance(value, int) else _migration_number(str(value))
-        if number is None or isinstance(value, bool):
-            raise SystemExit(
-                f"Error: {pyproject}: {BASELINE_KEY}.{label} = {value!r} is not "
-                f"a migration number (write \"0015\" or 15)"
+        number = None
+        if isinstance(value, int) and not isinstance(value, bool):
+            number = value
+        elif isinstance(value, str):
+            match = _BASELINE_VALUE_RE.match(value)
+            number = int(match.group(1)) if match else None
+        if number is None or number < 0:
+            raise UsageError(
+                f"Error: {where}: {BASELINE_KEY}.{label} = {value!r} is not a "
+                f'migration number (write "0015", "0015_name" or 15)'
             )
         baseline[label] = number
     return baseline
+
+
+def _read_toml(pyproject: Path) -> dict:
+    try:
+        return tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise UsageError(f"Error: cannot read {pyproject}: {exc}")
+
+
+def load_baseline(pyproject: Optional[Path]) -> dict:
+    """``{app_label: highest grandfathered migration number}`` from
+    ``[tool.stapel.migration_lint] mig004_baseline``; {} when absent. Any
+    malformed value is a UsageError (exit 2), never silently ignored."""
+    if pyproject is None:
+        return {}
+    return _parse_baseline(_read_toml(pyproject), pyproject)
 
 
 def _grandfathered(app: AppScan, migration: MigrationScan, op: Op,
@@ -1069,7 +1132,7 @@ def lint_paths(paths: Iterable, base_sha: Optional[str] = None) -> tuple[list, l
     for raw in paths:
         root = Path(raw)
         if not root.exists():
-            raise SystemExit(f"Error: path does not exist: {root}")
+            raise UsageError(f"Error: path does not exist: {root}")
         for app in discover_apps(root):
             git_root = base_tree = None
             if base_sha:
@@ -1085,7 +1148,7 @@ def lint_paths(paths: Iterable, base_sha: Optional[str] = None) -> tuple[list, l
                     if key not in tree_cache:
                         tree_cache[key] = _base_tree(git_root, base_sha)
                     base_tree = tree_cache[key]
-            pyproject = find_pyproject(app.app_dir)
+            pyproject = app.pyproject = find_pyproject(app.app_dir, root)
             if pyproject not in baseline_cache:
                 baseline_cache[pyproject] = load_baseline(pyproject)
             violations.extend(lint_app(
@@ -1097,49 +1160,133 @@ def lint_paths(paths: Iterable, base_sha: Optional[str] = None) -> tuple[list, l
     return violations, apps
 
 
-def _baseline_line(baseline: dict) -> str:
+def _baseline_value(baseline: dict) -> str:
     body = ", ".join(f'"{label}" = "{number:04d}"' for label, number in sorted(baseline.items()))
-    return f"{BASELINE_KEY} = {{ {body} }}"
+    return f"{{ {body} }}"
+
+
+def _baseline_line(baseline: dict) -> str:
+    return f"{BASELINE_KEY} = {_baseline_value(baseline)}"
+
+
+_HEADER_RE = re.compile(
+    r"^\s*\[\s*tool\s*\.\s*stapel\s*\.\s*migration_lint\s*\]\s*(#.*)?$"
+)
+_ANY_HEADER_RE = re.compile(r"^\s*\[")
+_DOTTED_RE = re.compile(
+    r"^(?P<indent>\s*)(?P<prefix>(?:[A-Za-z0-9_-]+\s*\.\s*)*)migration_lint\s*\.\s*"
+    r"(?P<key>[A-Za-z0-9_-]+)\s*="
+)
+
+
+def _trailing_comment(line: str) -> str:
+    """The ``# …`` comment that ends a ``key = value`` line, or ''. A ``#``
+    inside a string does not count: the part before it must parse."""
+    for index, char in enumerate(line):
+        if char != "#":
+            continue
+        try:
+            tomllib.loads(line[:index])
+        except tomllib.TOMLDecodeError:
+            continue
+        return "  " + line[index:].strip()
+    return ""
+
+
+def _strip_baseline(data: dict) -> dict:
+    """``data`` without ``mig004_baseline`` (and without tables left empty
+    by removing it) — what an edit must not change."""
+
+    data = copy.deepcopy(data)
+    chain = [data]
+    for key in CONFIG_TABLE:
+        nxt = chain[-1].get(key)
+        if not isinstance(nxt, dict):
+            return data
+        chain.append(nxt)
+    chain[-1].pop(BASELINE_KEY, None)
+    # a table that only exists to hold the baseline is not "other content"
+    for parent, key in zip(reversed(chain[:-1]), reversed(CONFIG_TABLE)):
+        if parent[key] == {}:
+            del parent[key]
+    return data
+
+
+def _candidate_texts(lines: list, merged: dict):
+    """Edits that could put the baseline into ``lines``, most specific
+    first. Each is verified by reading it back before anything is written."""
+    value = _baseline_value(merged)
+    # 1. a [tool.stapel.migration_lint] header, in any spacing, comment allowed
+    for start, raw in enumerate(lines):
+        if not _HEADER_RE.match(raw):
+            continue
+        end = next(
+            (i for i in range(start + 1, len(lines)) if _ANY_HEADER_RE.match(lines[i])),
+            len(lines),
+        )
+        out = list(lines)
+        for i in range(start + 1, end):
+            if re.match(rf"\s*{BASELINE_KEY}\s*=", out[i]):
+                out[i] = f"{BASELINE_KEY} = {value}{_trailing_comment(out[i])}"
+                break
+        else:
+            out.insert(start + 1, f"{BASELINE_KEY} = {value}")
+        yield out
+    # 2. the table defined by dotted keys (`stapel.migration_lint.x = …`
+    #    under [tool], `migration_lint.x = …` under [tool.stapel], …)
+    for i, raw in enumerate(lines):
+        match = _DOTTED_RE.match(raw)
+        if not match:
+            continue
+        lead = f"{match['indent']}{match['prefix']}migration_lint.{BASELINE_KEY}"
+        out = list(lines)
+        if match["key"] == BASELINE_KEY:
+            out[i] = f"{lead} = {value}{_trailing_comment(raw)}"
+        else:
+            out.insert(i + 1, f"{lead} = {value}")
+        yield out
+    # 3. no such table anywhere: append one
+    out = list(lines)
+    if out and out[-1].strip():
+        out.append("")
+    yield out + ["[" + ".".join(CONFIG_TABLE) + "]", f"{BASELINE_KEY} = {value}"]
 
 
 def write_baseline(pyproject: Path, entries: dict) -> dict:
     """Merge ``entries`` into ``pyproject``'s ``mig004_baseline`` (an entry
     never moves down) and return the merged table. Creates the file and
-    the ``[tool.stapel.migration_lint]`` table when absent."""
+    the ``[tool.stapel.migration_lint]`` table when absent.
+
+    The new text is built and read back with tomllib BEFORE the file is
+    touched: it must parse, carry exactly the merged baseline, and leave
+    every other key as it was. When no edit satisfies that, nothing is
+    written and the error says to add the line by hand."""
     text = pyproject.read_text(encoding="utf-8") if pyproject.exists() else ""
-    merged = load_baseline(pyproject) if pyproject.exists() else {}
+    before = _read_toml(pyproject) if pyproject.exists() else {}
+    merged = _parse_baseline(before, pyproject)
     for label, number in entries.items():
         merged[label] = max(number, merged.get(label, number))
-    header = "[" + ".".join(CONFIG_TABLE) + "]"
-    if "[" + ".".join(CONFIG_TABLE) + "." + BASELINE_KEY + "]" in text:
-        raise SystemExit(
-            f"Error: {pyproject} declares {BASELINE_KEY} as its own table; "
-            f"write it as one inline line under {header} for --write-baseline"
-        )
-    lines = text.splitlines()
-    line = _baseline_line(merged)
-    try:
-        start = next(i for i, raw in enumerate(lines) if raw.strip() == header)
-    except StopIteration:
-        if lines and lines[-1].strip():
-            lines.append("")
-        lines += [header, line]
-    else:
-        end = next(
-            (i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")),
-            len(lines),
-        )
-        for i in range(start + 1, end):
-            if re.match(rf"\s*{BASELINE_KEY}\s*=", lines[i]):
-                lines[i] = line
-                break
-        else:
-            lines.insert(start + 1, line)
-    result = "\n".join(lines) + "\n"
-    pyproject.write_text(result, encoding="utf-8")
-    if load_baseline(pyproject) != merged:
-        raise SystemExit(f"Error: {pyproject}: the written baseline does not read back")
-    return merged
+    untouched = _strip_baseline(before)
+    for lines in _candidate_texts(text.splitlines(), merged):
+        result = "\n".join(lines) + "\n"
+        try:
+            after = tomllib.loads(result)
+        except tomllib.TOMLDecodeError:
+            continue
+        if _strip_baseline(after) != untouched:
+            continue
+        try:
+            if _parse_baseline(after, pyproject) != merged:
+                continue
+        except UsageError:
+            continue
+        pyproject.write_text(result, encoding="utf-8")
+        return merged
+    raise UsageError(
+        f"Error: {pyproject}: cannot place {BASELINE_KEY} safely in this "
+        f"file's layout; nothing was written. Add it by hand under "
+        f"[{'.'.join(CONFIG_TABLE)}]: {_baseline_line(merged)}"
+    )
 
 
 def baseline_entries(violations: list, apps: list) -> dict:
@@ -1156,8 +1303,7 @@ def baseline_entries(violations: list, apps: list) -> dict:
         number = _migration_number(app.watermark)
         if number is None:
             continue
-        pyproject = find_pyproject(app.app_dir)
-        entries.setdefault(pyproject, {})[app.label] = number
+        entries.setdefault(app.pyproject, {})[app.label] = number
     return entries
 
 
@@ -1196,18 +1342,22 @@ def main(argv: Optional[list] = None) -> int:
              "migration number as [tool.stapel.migration_lint] "
              "mig004_baseline in the nearest pyproject.toml (created at the "
              "first path when there is none), then lint again: the history "
-             "stops reporting, every later migration is graded in full",
+             "stops reporting, every later migration is graded in full. Run "
+             "it on the published main, not on a branch with new migrations",
     )
     args = parser.parse_args(argv)
 
-    violations, apps = lint_paths(args.paths, base_sha=args.base_sha)
-
-    if args.write_baseline:
-        for pyproject, entries in baseline_entries(violations, apps).items():
-            target = pyproject or Path(args.paths[0]) / "pyproject.toml"
-            merged = write_baseline(target, entries)
-            print(f"{target}: {_baseline_line(merged)}", file=sys.stderr)
+    try:
         violations, apps = lint_paths(args.paths, base_sha=args.base_sha)
+        if args.write_baseline:
+            for pyproject, entries in baseline_entries(violations, apps).items():
+                target = pyproject or Path(args.paths[0]) / "pyproject.toml"
+                merged = write_baseline(target, entries)
+                print(f"{target}: {_baseline_line(merged)}", file=sys.stderr)
+            violations, apps = lint_paths(args.paths, base_sha=args.base_sha)
+    except UsageError as exc:
+        print(exc.message, file=sys.stderr)
+        return 2
 
     errors = [v for v in violations if v.level == "error"]
     warnings = [v for v in violations if v.level != "error"]

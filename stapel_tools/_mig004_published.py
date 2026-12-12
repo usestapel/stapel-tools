@@ -2,10 +2,15 @@
 
 Every entry is a NOT NULL ``AddField`` with a Python-only ``default=`` that
 a ``stapel-*`` library had already published when MIG004 began to require
-``db_default``. Those migrations have been applied: editing them changes no
-database, and the N-1 window they opened closed when that release finished
-rolling out. MIG004 does not report them, so a library needs no
-configuration to stay green on its own history.
+``db_default``. Editing them changes no database that applied them, so
+MIG004 does not report them and a library needs no configuration to stay
+green on its own history.
+
+Not reporting is not the same as safe. Each listed column still has no
+database default: a process running a release older than the column (a
+rollback, or a laggard during a deploy) fails every INSERT into that table
+with NotNullViolation. The fix is forward: an ``AlterField`` that adds
+``db_default`` with the same value, which also makes the entry moot.
 
 The list names exact (app label, migration, model.field) triples, never a
 whole app or a migration-number range: a migration written after this list
@@ -15,7 +20,9 @@ Projects and private repos record their history with
 ``stapel-migration-lint --write-baseline`` (``[tool.stapel.migration_lint]``
 in pyproject.toml) instead of here.
 
-Produced by running the linter over each library's newest published tag.
+Produced by running the linter over each library's newest published tag:
+159 findings there, plus notifications 0015 ``notificationlog.reason``,
+which had already been fixed forward (0.34.1) when the list was taken.
 """
 
 #: {app_label: {migration_name: frozenset({"model.field", ...})}}

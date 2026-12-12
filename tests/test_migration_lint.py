@@ -1,6 +1,7 @@
 """migration-lint tests — every §3.2 rule, floor computation, base-sha check."""
 import json
 import subprocess
+import tomllib
 
 import pytest
 
@@ -1029,7 +1030,10 @@ class TestMig004History:
         violations, _ = run_lint(tmp_path)
         assert violations == []
 
-    def test_the_published_list_names_the_two_live_cases(self):
+    def test_the_list_keeps_the_two_cases_since_fixed_forward(self):
+        # Both shipped live and have since been fixed forward by an
+        # AlterField adding db_default in a patch release; the list keeps
+        # the original AddFields, which are history either way.
         assert "reason" in " ".join(
             PUBLISHED_BEFORE_DB_DEFAULT["notifications"]["0015_categories_inbox_quiet_hours"]
         )
@@ -1121,15 +1125,50 @@ class TestMig004History:
         assert rules(violations) == ["MIG004", "MIG004"]
 
     @pytest.mark.parametrize("body", [
-        'mig004_baseline = "0002"',
-        'mig004_baseline = { shop = "latest" }',
-        "mig004_baseline = { shop = true }",
+        '[tool.stapel.migration_lint]\nmig004_baseline = "0002"',
+        '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "latest" }',
+        "[tool.stapel.migration_lint]\nmig004_baseline = { shop = true }",
+        "[tool.stapel.migration_lint]\nmig004_baseline = { shop = 1.9 }",
+        '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "1.9" }',
+        "[tool.stapel.migration_lint]\nmig004_baseline = { shop = -1 }",
+        '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "-1" }',
+        "[tool.stapel]\nmigration_lint = 5",
+        "[tool]\nstapel = 5",
+        "[tool.stapel.migration_lint\nbroken",
     ])
-    def test_malformed_baseline_is_a_usage_error(self, tmp_path, body):
+    def test_malformed_config_exits_2(self, tmp_path, body, capsys):
         self._shop_with_history(tmp_path)
-        (tmp_path / "pyproject.toml").write_text(f"[tool.stapel.migration_lint]\n{body}\n")
-        with pytest.raises(SystemExit, match="mig004_baseline"):
+        (tmp_path / "pyproject.toml").write_text(body + "\n")
+        with pytest.raises(SystemExit) as raised:
             run_lint(tmp_path)
+        assert raised.value.code == 2
+        assert main([str(tmp_path), "--strict"]) == 2
+        assert "pyproject.toml" in capsys.readouterr().err
+
+    def test_missing_path_exits_2(self, tmp_path, capsys):
+        assert main([str(tmp_path / "nope")]) == 2
+        assert "does not exist" in capsys.readouterr().err
+
+    def test_an_ancestor_pyproject_outside_git_is_not_read(self, tmp_path):
+        # No checkout: only the linted directory configures the lint.
+        project = tmp_path / "proj"
+        project.mkdir()
+        self._shop_with_history(project)
+        (tmp_path / "pyproject.toml").write_text(
+            '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "9999" }\n'
+        )
+        violations, _ = lint_paths([str(project)])
+        assert rules(violations) == ["MIG004", "MIG004"]
+
+    def test_inside_git_the_checkout_root_pyproject_applies_to_a_subdir(self, git_repo):
+        service = git_repo / "svc"
+        service.mkdir()
+        self._shop_with_history(service)
+        (git_repo / "pyproject.toml").write_text(
+            '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "0003" }\n'
+        )
+        violations, _ = lint_paths([str(service)])
+        assert violations == []
 
     def test_write_baseline_records_history_and_grades_what_follows(self, tmp_path, capsys):
         app = self._shop_with_history(tmp_path)
@@ -1171,3 +1210,72 @@ class TestMig004History:
         make_migration(app, "0001_initial", [CREATE_ORDER])
         assert main([str(tmp_path), "--write-baseline"]) == 0
         assert not (tmp_path / "pyproject.toml").exists()
+
+
+class TestWriteBaselineLayouts:
+    """--write-baseline places the line in whatever layout the file uses, or
+    writes nothing. The new text is read back before the file is touched."""
+
+    def _app(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [PY_DEFAULT_ADD.format(model="order", field="a")])
+        make_migration(app, "0003_add", [PY_DEFAULT_ADD.format(model="order", field="b")])
+
+    @pytest.mark.parametrize("layout, kept", [
+        ("[tool.stapel.migration_lint]  # lint config\nother = 1\n", "# lint config"),
+        ("[ tool.stapel.migration_lint ]\nother = 1\n", "[ tool.stapel.migration_lint ]"),
+        ("[tool]\nstapel.migration_lint.other = 1\n", "stapel.migration_lint.other = 1"),
+        ("[tool.stapel]\nmigration_lint.other = 1\n", "migration_lint.other = 1"),
+        ("[tool]\nstapel.migration_lint.mig004_baseline = { shop = \"0001\" }  # old\n"
+         "stapel.migration_lint.other = 1\n", "# old"),
+        ("[tool.stapel.migration_lint]\nmig004_baseline = { shop = \"0001\" }  # history\n"
+         "other = 1\n", "# history"),
+    ])
+    def test_layouts(self, tmp_path, layout, kept):
+        self._app(tmp_path)
+        pyproject = tmp_path / "pyproject.toml"
+        pyproject.write_text('[project]\nname = "x"\n\n' + layout)
+        assert main([str(tmp_path), "--strict", "--write-baseline"]) == 0
+        text = pyproject.read_text()
+        assert kept in text
+        data = tomllib.loads(text)
+        assert data["tool"]["stapel"]["migration_lint"]["other"] == 1
+        assert data["project"]["name"] == "x"
+        assert load_baseline(pyproject) == {"shop": 3}
+
+    def test_an_unplaceable_layout_writes_nothing_and_exits_2(self, tmp_path, capsys):
+        self._app(tmp_path)
+        pyproject = tmp_path / "pyproject.toml"
+        original = '[tool.stapel.migration_lint.mig004_baseline]\nshop = "0001"\n'
+        pyproject.write_text(original)
+        assert main([str(tmp_path), "--write-baseline"]) == 2
+        assert pyproject.read_text() == original
+        assert "nothing was written" in capsys.readouterr().err
+
+
+class TestCreateModelSubclass:
+    def test_create_model_if_absent_creates_the_table(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [
+            "CreateModelIfAbsent(name='TaskRecord', fields=["
+            "('id', models.BigAutoField(primary_key=True)), "
+            "('note', models.CharField(max_length=10, null=True))])",
+            PY_DEFAULT_ADD.format(model="taskrecord", field="kind"),
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert violations == []
+
+    def test_its_fields_seed_the_state_for_a_later_tightening(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [
+            "CreateModelIfAbsent(name='TaskRecord', fields=["
+            "('id', models.BigAutoField(primary_key=True)), "
+            "('note', models.CharField(max_length=10, null=True))])",
+        ])
+        make_migration(app, "0002_tighten", [
+            "migrations.AlterField(model_name='taskrecord', name='note', "
+            "field=models.CharField(max_length=10))",
+        ], marker="contract-phase")
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
