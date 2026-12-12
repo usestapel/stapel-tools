@@ -215,7 +215,9 @@ _register(
     "the destructive-op line (no per-line escape wired for this rule)",
     "MIG001", "MIG002", "MIG003", "MIG005",
 )
-_register("stapel-migration-lint", True, "the AddField line", "MIG004")
+_register(
+    "stapel-migration-lint", True, "the AddField/AlterField line", "MIG004",
+)
 _register(
     "stapel-migration-lint", False,
     "a stale '# stapel: irreversible' marker finding (no per-line escape wired)",
