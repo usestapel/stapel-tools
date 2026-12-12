@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed — MIG004: a NOT NULL column passes only when the database can fill it
+
+**Fleet fallout: libraries whose CI runs `stapel-migration-lint` (or
+`stapel-verify`) turn red on their next run, on migrations they already
+published.** A Python-level `default=` no longer satisfies MIG004. Django
+uses that default to backfill the rows already in the table and then drops
+it from the column, so the database has no default. Until the swap, and
+after any rollback, the previous release's code INSERTs rows without the
+new column, and every one of them fails with NotNullViolation. Two
+published migrations shipped this way. The old rule could not see them,
+because it counted `default=` as safe.
+
+- **AddField** NOT NULL on an existing model passes only with `db_default=`
+  (Django ≥ 5.0; JSONField takes `db_default={}`/`[]`) or `null=True`.
+  `db_default=None` counts as no default.
+- **AlterField** that turns a nullable column NOT NULL is now also MIG004
+  unless it has `default=`/`db_default=` (Django fills the existing NULLs
+  from it before adding the constraint) or a data-carrying `RunPython`
+  earlier in the same `operations` list. Any existing NULL row would
+  otherwise abort the migration. This is a separate question from MIG001,
+  which still reports the tightening when the file has no phase marker,
+  because previous-release code may still write NULL.
+- **Fixing a published migration forward:** a later `AlterField` of the
+  same field that adds `db_default=` (or `null=True`) clears the AddField's
+  finding. Editing the shipped AddField changes nothing in a database that
+  already applied it, and `migrate` runs the fix before the new release
+  starts.
+- **Exempt:** a table created in the same file, or, with `--base-sha`, in
+  any migration file new since the base. A new table has no writer from
+  the previous release and no old rows. ManyToManyField, GeneratedField and
+  auto fields are also exempt, because an INSERT never supplies them.
+- **Escape:** put `# noqa: MIG004` on the line where the
+  `AddField(`/`AlterField(` call opens. This is the line the finding
+  reports. A marker on a later line of a multi-line call suppresses
+  nothing.
+
 ## [0.90.0] — 2026-12-09
 
 Minor, for two behaviour changes a caller can trip on: `--auth-kinds`

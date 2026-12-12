@@ -43,13 +43,32 @@ MIG003  RunPython/RunSQL without a reverse (``reverse_code``/``reverse_sql``)
         in a migration without the ``# stapel: irreversible`` marker → ERROR.
         The marker lowers the app's ``reversible_floor`` to that migration
         (recorded in release.json; rollback tooling refuses to cross it).
-MIG004  AddField that is NOT NULL (no ``null=True``) without ``default`` /
-        ``db_default`` on a model that already exists (not created in the
-        same migration file) → ERROR. Breaks N-1 compatibility: during the
-        migrate→swap window the old code INSERTs rows without the column.
-        ManyToManyField is exempt (no column on the model's table).
-        Suppress with ``# noqa: MIG004`` on the AddField line (e.g. a table
-        provably empty in every deployment).
+MIG004  a NOT NULL column the database cannot fill → ERROR. Two shapes:
+
+        * AddField NOT NULL (no ``null=True``) without ``db_default`` on a
+          model that already exists. A Python-level ``default=`` does NOT
+          pass: Django uses it to backfill the existing rows and then drops
+          it from the column, so the previous release's code — which does
+          not know the column — INSERTs without it during the migrate→swap
+          window (and after any rollback) and gets NotNullViolation. Only
+          ``db_default`` (Django ≥ 5.0) or ``null=True`` keeps N-1 writes
+          working.
+        * AlterField null → NOT NULL with no ``default``/``db_default`` and
+          no data-carrying RunPython before it in the same ``operations``
+          list: any existing NULL row aborts the migration. (Whether N-1
+          code still WRITES NULL is MIG001's question — a tightening is a
+          narrowing and needs a phase marker regardless.)
+
+        A published AddField is fixed forward, not edited: a later
+        AlterField of the same field that adds ``db_default`` (or
+        ``null=True``) clears the AddField's finding.
+
+        Exempt: a model created in the same file, or — with ``--base-sha``
+        — in any migration file new since the base (a new table has no N-1
+        writer and no old rows); ManyToManyField, GeneratedField and auto
+        fields (an INSERT never supplies them). Suppress with
+        ``# noqa: MIG004`` on the line the AddField/AlterField call opens
+        on (e.g. a table no released code writes to).
 MIG005  both ``# stapel: contract-phase`` and ``# stapel: cutover-phase``
         on one file → ERROR. The two markers assert incompatible things
         about the same release; an author who writes both does not know
@@ -166,6 +185,14 @@ SKIP_DIRS = {
     "worktrees",
     "site-packages",
 }
+
+#: Field types an INSERT never supplies a value for: no column on the
+#: model's table (M2M), computed by the database (GeneratedField), or filled
+#: by the column's own sequence (auto fields). MIG004 does not apply.
+_NO_INSERT_VALUE_FIELDS = frozenset({
+    "ManyToManyField", "GeneratedField",
+    "AutoField", "BigAutoField", "SmallAutoField",
+})
 
 #: sentinel — a value the AST could not resolve to a constant
 UNKNOWN = object()
@@ -304,7 +331,8 @@ def _field_info(node) -> FieldInfo:
     if "default" in kw:
         # default=None is not a usable backfill value for a NOT NULL column
         info.has_default = _const(kw["default"]) is not None
-    info.has_db_default = "db_default" in kw
+    if "db_default" in kw:
+        info.has_db_default = _const(kw["db_default"]) is not None
     return info
 
 
@@ -597,6 +625,31 @@ def _search_base_references(
 # ---------------------------------------------------------------------------
 
 
+def _later_db_fill(app: AppScan) -> dict:
+    """{(model, field): [(migration index, op index), …]} for every
+    AlterField that gives the column a database-side value (``db_default``)
+    or makes it nullable. A published NOT NULL AddField is fixed FORWARD by
+    such an AlterField — editing the shipped AddField changes nothing in a
+    database that already applied it — and ``migrate`` runs the fix before
+    the new release starts, so a deployment of any age leaves the
+    migrate→swap window with the default in the column."""
+    found: dict = {}
+    for index, migration in enumerate(app.migrations):
+        for position, op in enumerate(migration.ops):
+            if op.kind != "AlterField" or op.field is None:
+                continue
+            if op.field.has_db_default or op.field.null is True:
+                found.setdefault((op.model, op.name), []).append((index, position))
+    return found
+
+
+def _rel_to(path: Path, git_root: Path) -> Optional[str]:
+    try:
+        return path.resolve().relative_to(git_root.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
 def _noqa(lines: list, lineno: int, rule: str) -> bool:
     """The shared ``# noqa: RULE`` grammar — see ``stapel_tools.escape``."""
     if lineno < 1 or lineno > len(lines):
@@ -622,11 +675,15 @@ def _cutover_covered(migration: MigrationScan) -> set:
     return covered
 
 
-def _destructive_ops(migration: MigrationScan, state: dict) -> list:
-    """(op, base_ref_target, description) triples; mutates ``state`` — the
-    per-app {(model, field): FieldInfo} map built across migrations in order."""
+def _destructive_ops(migration: MigrationScan, state: dict) -> tuple:
+    """``(found, created_here, tightened)``: ``found`` holds (op,
+    base_ref_target, description) triples, ``created_here`` the models this
+    file creates, ``tightened`` the AlterField ops that turn a nullable
+    column NOT NULL. Mutates ``state`` — the per-app {(model, field):
+    FieldInfo} map built across migrations in order."""
     found = []
     created_here = set()
+    tightened = []
     for op in migration.ops:
         kind = op.kind
         if kind == "CreateModel":
@@ -642,6 +699,7 @@ def _destructive_ops(migration: MigrationScan, state: dict) -> list:
                 narrows = []
                 if previous.null is True and info.null is False:
                     narrows.append("null → NOT NULL")
+                    tightened.append(op)
                 if (
                     isinstance(previous.max_length, int)
                     and isinstance(info.max_length, int)
@@ -678,7 +736,7 @@ def _destructive_ops(migration: MigrationScan, state: dict) -> list:
             new = (op.new_name or "").lower()
             for model, fname in [k for k in state if k[0] == old]:
                 state[(new, fname)] = state.pop((model, fname))
-    return found, created_here
+    return found, created_here, tightened
 
 
 def lint_app(
@@ -690,6 +748,8 @@ def lint_app(
 ) -> list:
     violations = []
     state: dict = {}
+    new_tables: set = set()
+    repaired = _later_db_fill(app)
 
     app_rel = ""
     if git_root is not None:
@@ -698,7 +758,7 @@ def lint_app(
         except ValueError:
             git_root = None  # app outside the repo — base check not possible
 
-    for migration in app.migrations:
+    for index, migration in enumerate(app.migrations):
         path = str(migration.path)
 
         if not migration.analyzable:
@@ -709,28 +769,81 @@ def lint_app(
                 level="warning",
             ))
 
-        destructive, created_here = _destructive_ops(migration, state)
+        destructive, created_here, tightened = _destructive_ops(migration, state)
 
-        # MIG004 — NOT NULL AddField on an existing model
-        for op in migration.ops:
+        # A table this release creates has no N-1 writer and no old rows. With
+        # --base-sha that covers every migration file new since the base; without
+        # it only the file being read is knowably new.
+        is_new_file = False
+        if git_root is not None and base_tree is not None:
+            rel = _rel_to(migration.path, git_root)
+            is_new_file = rel is not None and rel not in base_tree
+        if is_new_file:
+            new_tables |= created_here
+        fresh = created_here | new_tables
+
+        # MIG004 — a NOT NULL column whose value the database cannot supply
+        for position, op in enumerate(migration.ops):
             if op.kind != "AddField":
                 continue
             info = op.field or FieldInfo()
-            if op.model in created_here or info.type == "ManyToManyField":
+            if op.model in fresh or info.type in _NO_INSERT_VALUE_FIELDS:
                 continue
             if info.null is True or info.null is UNKNOWN:
                 continue
-            if info.has_default or info.has_db_default:
+            if info.has_db_default:
+                continue
+            if any(
+                later > (index, position)
+                for later in repaired.get((op.model, op.name), ())
+            ):
+                continue
+            if _noqa(migration.lines, op.line, "MIG004"):
+                continue
+            if info.has_default:
+                why = (
+                    "has only a Python-level default= — Django uses it to "
+                    "backfill existing rows and then drops it from the "
+                    "column, so the database has no default"
+                )
+                fix = (
+                    "add db_default= with the same value (keep default= for "
+                    "the ORM; JSONField: db_default={} / [])"
+                )
+            else:
+                why = "has neither default= nor db_default="
+                fix = "provide db_default="
+            violations.append(Violation(
+                path, op.line, "MIG004",
+                f"AddField '{op.model}.{op.name}' is NOT NULL and {why}. "
+                f"During the migrate→swap window, and on any rollback, the "
+                f"previous release's code INSERTs rows without this column "
+                f"and the database refuses them (NotNullViolation); {fix}, or "
+                f"add it null=True now (expand) and tighten in a later "
+                f"release. A table no released code writes to may say "
+                f"'# noqa: MIG004' on the AddField line",
+            ))
+
+        # MIG004 — null → NOT NULL with nothing to fill the existing NULLs
+        backfilled = _cutover_covered(migration)
+        for op in tightened:
+            info = op.field or FieldInfo()
+            if op.model in fresh:
+                continue
+            if info.has_db_default or info.has_default or id(op) in backfilled:
                 continue
             if _noqa(migration.lines, op.line, "MIG004"):
                 continue
             violations.append(Violation(
                 path, op.line, "MIG004",
-                f"AddField '{op.model}.{op.name}' is NOT NULL without "
-                f"default/db_default on an existing model — old (N-1) code "
-                f"INSERTs rows without this column during the migrate→swap "
-                f"window; add null=True now (expand) and tighten in a later "
-                f"release, or provide default/db_default",
+                f"AlterField '{op.model}.{op.name}' turns a nullable column "
+                f"NOT NULL with no default=, no db_default= and no "
+                f"data-carrying RunPython before it in this migration: any "
+                f"existing NULL row aborts the migration. Give the field "
+                f"db_default= (Django fills the NULLs from it), or backfill "
+                f"the rows in a RunPython earlier in the same operations "
+                f"list; '# noqa: MIG004' on the AlterField line when the "
+                f"column provably holds no NULLs",
             ))
 
         # MIG006 — a dependency that names this app by the wrong name
@@ -844,12 +957,7 @@ def lint_app(
 
         # MIG002 — base-sha reference check (new migrations only)
         if base_sha and destructive and git_root is not None and base_tree is not None:
-            try:
-                mig_rel = (
-                    migration.path.resolve().relative_to(git_root.resolve()).as_posix()
-                )
-            except ValueError:
-                mig_rel = None
+            mig_rel = _rel_to(migration.path, git_root)
             if mig_rel is not None and mig_rel not in base_tree:
                 for op, target, description in destructive:
                     if not target:

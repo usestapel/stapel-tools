@@ -103,7 +103,9 @@ class TestDestructiveMarker:
              "field=models.CharField(max_length=32))"],
         )
         violations, _ = run_lint(tmp_path)
-        assert rules(violations) == ["MIG001"]
+        # MIG001: N-1 code may still write NULL; MIG004: nothing fills the
+        # NULLs already in the table.
+        assert rules(violations) == ["MIG001", "MIG004"]
         assert "null → NOT NULL" in violations[0].message
 
     def test_alterfield_max_length_shrink_is_destructive(self, tmp_path):
@@ -152,7 +154,7 @@ class TestDestructiveMarker:
         make_migration(
             app, "0003_narrow",
             ["migrations.AlterField(model_name='order', name='tag', "
-             "field=models.CharField(max_length=10))"],
+             "field=models.CharField(max_length=10, default=''))"],
         )
         violations, _ = run_lint(tmp_path)
         assert rules(violations) == ["MIG001"]
@@ -363,12 +365,18 @@ class TestNotNullAddField:
         ])
         violations, _ = run_lint(tmp_path)
         assert rules(violations) == ["MIG004"]
+        assert "neither default= nor db_default=" in violations[0].message
 
     @pytest.mark.parametrize("field", [
         "models.CharField(max_length=10, null=True)",
-        "models.CharField(max_length=10, default='x')",
         "models.CharField(max_length=10, db_default='x')",
+        "models.CharField(max_length=10, default='x', db_default='x')",
+        "models.JSONField(default=dict, db_default={})",
+        "models.DateTimeField(default=timezone.now, db_default=Now())",
         "models.ManyToManyField(to='shop.tag')",
+        "models.GeneratedField(expression=F('a'), output_field=models.IntegerField(), "
+        "db_persist=True)",
+        "models.BigAutoField(primary_key=True)",
     ])
     def test_safe_addfield_variants_pass(self, tmp_path, field):
         app = make_app(tmp_path)
@@ -379,15 +387,88 @@ class TestNotNullAddField:
         violations, _ = run_lint(tmp_path)
         assert violations == []
 
-    def test_default_none_is_not_a_default(self, tmp_path):
+    @pytest.mark.parametrize("field", [
+        "models.CharField(max_length=10, default='x')",
+        "models.BooleanField(default=False)",
+        "models.JSONField(default=dict)",
+        "models.DateTimeField(default=timezone.now)",
+        "models.CharField(max_length=10, default='x', preserve_default=False)",
+        "models.CharField(max_length=10, null=False, default='')",
+    ])
+    def test_python_default_alone_errors(self, tmp_path, field):
+        # The default lives in Python: Django backfills existing rows with it
+        # and drops it from the column, so the N-1 INSERT that omits the
+        # column hits NotNullViolation.
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [
+            f"migrations.AddField(model_name='order', name='kind', field={field})",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert "Python-level default=" in violations[0].message
+        assert "db_default=" in violations[0].message
+
+    @pytest.mark.parametrize("kw", ["default=None", "db_default=None"])
+    def test_none_is_not_a_default(self, tmp_path, kw):
         app = make_app(tmp_path)
         make_migration(app, "0001_initial", [CREATE_ORDER])
         make_migration(app, "0002_add", [
             "migrations.AddField(model_name='order', name='kind', "
-            "field=models.CharField(max_length=10, default=None))",
+            f"field=models.CharField(max_length=10, {kw}))",
         ])
         violations, _ = run_lint(tmp_path)
         assert rules(violations) == ["MIG004"]
+
+    def test_real_shape_reason_column_on_a_log_table(self, tmp_path):
+        # A machine-reason column added to an existing delivery log, blank
+        # default only in Python: published once, broke N-1 inserts.
+        app = make_app(tmp_path, "notifications")
+        make_migration(app, "0001_initial", [
+            "migrations.CreateModel(name='NotificationLog', fields=["
+            "('id', models.BigAutoField(primary_key=True))])",
+        ])
+        make_migration(app, "0015_categories", [
+            "migrations.AddField(model_name='notificationlog', name='reason', "
+            "field=models.CharField(blank=True, default='', help_text='Why.', "
+            "max_length=40))",
+            "migrations.CreateModel(name='CategoryPreference', fields=["
+            "('id', models.BigAutoField(primary_key=True)), "
+            "('category', models.CharField(max_length=40))])",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert "'notificationlog.reason'" in violations[0].message
+
+    def test_real_shape_invitation_phone_and_payload(self, tmp_path):
+        # New tables plus FKs onto them in the same file are exempt; the two
+        # columns added to the existing invitation table are not.
+        app = make_app(tmp_path, "workspaces")
+        make_migration(app, "0001_initial", [
+            "migrations.CreateModel(name='WorkspaceInvitation', fields=["
+            "('id', models.UUIDField(default=uuid.uuid4, primary_key=True)), "
+            "('email', models.EmailField(max_length=254))])",
+        ])
+        make_migration(app, "0014_membership_entry", [
+            "migrations.CreateModel(name='JoinRequest', fields=["
+            "('id', models.UUIDField(default=uuid.uuid4, primary_key=True)), "
+            "('payload', models.JSONField(blank=True, default=dict))])",
+            "migrations.AddField(model_name='workspace', name='join_code', "
+            "field=models.CharField(blank=True, max_length=32, null=True, unique=True))",
+            "migrations.AddField(model_name='workspaceinvitation', name='payload', "
+            "field=models.JSONField(blank=True, default=dict))",
+            "migrations.AddField(model_name='workspaceinvitation', name='phone', "
+            "field=models.CharField(blank=True, default='', max_length=16))",
+            "migrations.AlterField(model_name='workspaceinvitation', name='email', "
+            "field=models.EmailField(blank=True, default='', max_length=254))",
+            "migrations.AddField(model_name='joinrequest', name='user', "
+            "field=models.ForeignKey(on_delete=models.CASCADE, to='auth.user'))",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004", "MIG004"]
+        messages = " ".join(v.message for v in violations)
+        assert "'workspaceinvitation.payload'" in messages
+        assert "'workspaceinvitation.phone'" in messages
 
     def test_same_file_create_model_is_exempt(self, tmp_path):
         app = make_app(tmp_path)
@@ -399,6 +480,67 @@ class TestNotNullAddField:
         violations, _ = run_lint(tmp_path)
         assert violations == []
 
+    @pytest.mark.parametrize("fix", [
+        "models.CharField(max_length=10, default='', db_default='')",
+        "models.CharField(max_length=10, null=True)",
+    ])
+    def test_published_addfield_fixed_forward_passes(self, tmp_path, fix):
+        # The shipped AddField cannot be edited into a fix; a later AlterField
+        # that puts the default into the column is the fix.
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [
+            "migrations.AddField(model_name='order', name='kind', "
+            "field=models.CharField(max_length=10, default=''))",
+        ])
+        make_migration(app, "0003_db_default", [
+            f"migrations.AlterField(model_name='order', name='kind', field={fix})",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert violations == []
+
+    def test_fix_forward_on_another_field_does_not_count(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [
+            "migrations.AddField(model_name='order', name='kind', "
+            "field=models.CharField(max_length=10, default=''))",
+        ])
+        make_migration(app, "0003_db_default", [
+            "migrations.AlterField(model_name='order', name='note', "
+            "field=models.CharField(max_length=100, db_default=''))",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert violations[0].path.endswith("0002_add.py")
+
+    def test_alterfield_before_the_addfield_is_not_a_fix(self, tmp_path):
+        # Order matters: a db_default that a LATER AddField overwrites is gone.
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_alter", [
+            "migrations.AlterField(model_name='order', name='kind', "
+            "field=models.CharField(max_length=10, db_default=''))",
+        ])
+        make_migration(app, "0003_add", [
+            "migrations.AddField(model_name='order', name='kind', "
+            "field=models.CharField(max_length=10, default=''))",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+
+    def test_create_model_in_an_earlier_file_is_not_exempt_without_base(self, tmp_path):
+        # Without --base-sha nothing says 0001 is unreleased: it is an
+        # existing table.
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [
+            "migrations.AddField(model_name='order', name='kind', "
+            "field=models.CharField(max_length=10, default='x'))",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+
     def test_noqa_suppresses(self, tmp_path):
         app = make_app(tmp_path)
         make_migration(app, "0001_initial", [CREATE_ORDER])
@@ -406,6 +548,114 @@ class TestNotNullAddField:
             "migrations.AddField(model_name='order', name='kind', "
             "field=models.CharField(max_length=10)),  # noqa: MIG004",
         ])
+        violations, _ = run_lint(tmp_path)
+        assert violations == []
+
+    def test_noqa_on_the_opening_line_of_a_multiline_call(self, tmp_path):
+        # makemigrations writes one keyword per line; the marker goes on the
+        # line the call opens on, which is the line the finding reports.
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [
+            "migrations.AddField(  # noqa: MIG004\n"
+            "            model_name='order',\n"
+            "            name='kind',\n"
+            "            field=models.CharField(max_length=10, default=''),\n"
+            "        )",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert violations == []
+
+    def test_noqa_on_a_later_line_does_not_suppress(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [
+            "migrations.AddField(\n"
+            "            model_name='order',\n"
+            "            name='kind',\n"
+            "            field=models.CharField(max_length=10, default=''),  # noqa: MIG004\n"
+            "        )",
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert violations[0].line == scan_line(app, "0002_add", "AddField(")
+
+
+def scan_line(app_dir, name, needle):
+    text = (app_dir / "migrations" / f"{name}.py").read_text().splitlines()
+    return next(i for i, line in enumerate(text, 1) if needle in line)
+
+
+TIGHTEN_STATUS = (
+    "migrations.AlterField(model_name='order', name='status', "
+    "field=models.CharField(max_length=32{extra}))"
+)
+BACKFILL = "migrations.RunPython(backfill, migrations.RunPython.noop)"
+
+
+class TestNotNullAlterField:
+    """null → NOT NULL: the existing NULL rows need a value from somewhere.
+    The contract-phase marker answers MIG001 (N-1 stopped writing NULL) and
+    isolates the MIG004 question in these tests."""
+
+    def _lint(self, tmp_path, ops):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_tighten", ops, marker="contract-phase")
+        violations, _ = run_lint(tmp_path)
+        return violations
+
+    def test_tighten_without_fill_errors(self, tmp_path):
+        violations = self._lint(tmp_path, [TIGHTEN_STATUS.format(extra="")])
+        assert rules(violations) == ["MIG004"]
+        assert "AlterField 'order.status'" in violations[0].message
+        assert "existing NULL row aborts" in violations[0].message
+
+    @pytest.mark.parametrize("extra", [", db_default='new'", ", default='new'"])
+    def test_tighten_with_a_default_passes(self, tmp_path, extra):
+        # Django's four-step alter fills the NULLs from the default first.
+        violations = self._lint(tmp_path, [TIGHTEN_STATUS.format(extra=extra)])
+        assert violations == []
+
+    def test_backfill_before_passes(self, tmp_path):
+        violations = self._lint(
+            tmp_path, [BACKFILL, TIGHTEN_STATUS.format(extra="")],
+        )
+        assert violations == []
+
+    def test_backfill_after_errors(self, tmp_path):
+        violations = self._lint(
+            tmp_path, [TIGHTEN_STATUS.format(extra=""), BACKFILL],
+        )
+        assert rules(violations) == ["MIG004"]
+
+    def test_noop_runpython_is_not_a_backfill(self, tmp_path):
+        violations = self._lint(tmp_path, [
+            "migrations.RunPython(migrations.RunPython.noop, migrations.RunPython.noop)",
+            TIGHTEN_STATUS.format(extra=""),
+        ])
+        assert rules(violations) == ["MIG004"]
+
+    def test_noqa_suppresses(self, tmp_path):
+        violations = self._lint(
+            tmp_path, [TIGHTEN_STATUS.format(extra="") + ",  # noqa: MIG004"],
+        )
+        assert violations == []
+
+    def test_widening_and_unchanged_nullability_pass(self, tmp_path):
+        violations = self._lint(tmp_path, [
+            "migrations.AlterField(model_name='order', name='note', "
+            "field=models.CharField(max_length=200))",
+        ])
+        assert violations == []
+
+    def test_tighten_on_a_model_created_in_the_same_file_is_exempt(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [
+            CREATE_ORDER,
+            "migrations.AlterField(model_name='order', name='status', "
+            "field=models.CharField(max_length=32))",
+        ], marker="contract-phase")
         violations, _ = run_lint(tmp_path)
         assert violations == []
 
@@ -527,6 +777,33 @@ class TestBaseShaCheck:
         )
         violations, _ = lint_paths([str(git_repo)], base_sha=base)
         assert violations == []
+
+    def test_mig004_table_created_since_base_is_exempt(self, git_repo):
+        # 0002 creates the table and is new since the base; 0003 adds a
+        # column to it. No released code writes that table.
+        app, base = self._seed(git_repo, "class Order:\n    pass\n")
+        make_migration(app, "0002_tag", [
+            "migrations.CreateModel(name='Tag', fields=["
+            "('id', models.BigAutoField(primary_key=True))])",
+        ])
+        make_migration(app, "0003_tag_kind", [
+            "migrations.AddField(model_name='tag', name='kind', "
+            "field=models.CharField(max_length=10, default=''))",
+        ])
+        violations, _ = lint_paths([str(git_repo)], base_sha=base)
+        assert violations == []
+        # Without the base the same tree reads 0002 as released.
+        violations, _ = lint_paths([str(git_repo)])
+        assert rules(violations) == ["MIG004"]
+
+    def test_mig004_table_present_at_base_is_not_exempt(self, git_repo):
+        app, base = self._seed(git_repo, "class Order:\n    pass\n")
+        make_migration(app, "0002_kind", [
+            "migrations.AddField(model_name='order', name='kind', "
+            "field=models.CharField(max_length=10, default=''))",
+        ])
+        violations, _ = lint_paths([str(git_repo)], base_sha=base)
+        assert rules(violations) == ["MIG004"]
 
     def test_bad_base_sha_is_a_clear_error(self, git_repo):
         app, _ = self._seed(git_repo, "class Order:\n    pass\n")

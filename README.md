@@ -541,8 +541,15 @@ Rules: MIG001 destructive op (`RemoveField`/`DeleteModel`/`Rename*`/narrowing
 `--base-sha` the destroyed target must not be referenced by the app's code at
 the previous release's sha; MIG003 `RunPython`/`RunSQL` without a reverse
 requires `# stapel: irreversible` (lowers the app's `reversible_floor` in
-release.json); MIG004 NOT NULL `AddField` without `default`/`db_default` on an
-existing model (breaks N-1 rollback); MIG005 both phase markers on one file
+release.json); MIG004 a NOT NULL column the database cannot fill: an
+`AddField` on an existing model without `db_default` or `null=True` (a
+Python `default=` is not in the column, so the previous release's INSERTs
+fail during migrate→swap and after a rollback), or an `AlterField` null → NOT
+NULL with no `default`/`db_default` and no data-carrying `RunPython` before it
+(existing NULL rows abort the migration). A later `AlterField` adding
+`db_default` fixes a published AddField forward; tables created in the same
+file (or, with `--base-sha`, since the base) are exempt; escape with
+`# noqa: MIG004` on the line the call opens on. MIG005 both phase markers on one file
 (contradictory claims — neither licenses the destructive op).
 
 **Two phase markers, two different claims** — pick one, never both:
