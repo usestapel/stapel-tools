@@ -549,7 +549,13 @@ NULL with no `default`/`db_default` and no data-carrying `RunPython` before it
 (existing NULL rows abort the migration). A later `AlterField` adding
 `db_default` fixes a published AddField forward; tables created in the same
 file (or, with `--base-sha`, since the base) are exempt; escape with
-`# noqa: MIG004` on the line the call opens on. MIG005 both phase markers on one file
+`# noqa: MIG004` on the line the call opens on. MIG004 grades only migrations
+written after it: the fleet's already-published cases are listed inside
+stapel-tools, and any other project records its history once with
+`stapel-migration-lint . --write-baseline`, which writes
+`[tool.stapel.migration_lint] mig004_baseline = { "<app_label>" = "<number>" }`
+to pyproject.toml (migrations numbered at or below it are not graded; no git
+needed). MIG005 both phase markers on one file
 (contradictory claims — neither licenses the destructive op).
 
 **Two phase markers, two different claims** — pick one, never both:

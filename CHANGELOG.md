@@ -4,15 +4,11 @@
 
 ### Changed — MIG004: a NOT NULL column passes only when the database can fill it
 
-**Fleet fallout: libraries whose CI runs `stapel-migration-lint` (or
-`stapel-verify`) turn red on their next run, on migrations they already
-published.** A Python-level `default=` no longer satisfies MIG004. Django
-uses that default to backfill the rows already in the table and then drops
-it from the column, so the database has no default. Until the swap, and
-after any rollback, the previous release's code INSERTs rows without the
-new column, and every one of them fails with NotNullViolation. Two
-published migrations shipped this way. The old rule could not see them,
-because it counted `default=` as safe.
+A Python-level `default=` no longer satisfies MIG004. Django uses that
+default to backfill the rows already in the table and then drops it from
+the column, so the database has no default. Until the swap, and after any
+rollback, the previous release's code INSERTs rows without the new column,
+and every one of them fails with NotNullViolation.
 
 - **AddField** NOT NULL on an existing model passes only with `db_default=`
   (Django ≥ 5.0; JSONField takes `db_default={}`/`[]`) or `null=True`.
@@ -21,22 +17,43 @@ because it counted `default=` as safe.
   unless it has `default=`/`db_default=` (Django fills the existing NULLs
   from it before adding the constraint) or a data-carrying `RunPython`
   earlier in the same `operations` list. Any existing NULL row would
-  otherwise abort the migration. This is a separate question from MIG001,
-  which still reports the tightening when the file has no phase marker,
-  because previous-release code may still write NULL.
-- **Fixing a published migration forward:** a later `AlterField` of the
-  same field that adds `db_default=` (or `null=True`) clears the AddField's
-  finding. Editing the shipped AddField changes nothing in a database that
-  already applied it, and `migrate` runs the fix before the new release
-  starts.
+  otherwise abort the migration. MIG001 still reports the tightening
+  separately when the file has no phase marker.
+- **Fixing forward:** a later `AlterField` of the same field that adds
+  `db_default=` (or `null=True`) clears the AddField's finding.
 - **Exempt:** a table created in the same file, or, with `--base-sha`, in
-  any migration file new since the base. A new table has no writer from
-  the previous release and no old rows. ManyToManyField, GeneratedField and
-  auto fields are also exempt, because an INSERT never supplies them.
+  any migration file new since the base. ManyToManyField, GeneratedField
+  and auto fields are also exempt.
 - **Escape:** put `# noqa: MIG004` on the line where the
-  `AddField(`/`AlterField(` call opens. This is the line the finding
-  reports. A marker on a later line of a multi-line call suppresses
-  nothing.
+  `AddField(`/`AlterField(` call opens.
+
+### Added — MIG004 grades new migrations only; history needs no change
+
+A library that upgrades stays green with no configuration, and every
+migration it writes from now on is graded in full. Nothing here reads git,
+so a shallow CI clone with no tags gets the same answer as a laptop.
+
+- **Published fleet migrations** whose Python-only default predates this
+  rule are listed in `stapel_tools/_mig004_published.py`: 160
+  (app label, migration, model.field) triples, taken from each library's
+  newest published tag. MIG004 does not report them. The list names
+  fields, not apps or number ranges, so a new migration (or a new field
+  added to an old one) is never covered. The list only ever shrinks.
+- **Projects and repos outside that list** record their history in
+  pyproject.toml. Migrations numbered at or below the app's entry are not
+  graded by MIG004:
+
+  ```toml
+  [tool.stapel.migration_lint]
+  mig004_baseline = { "billing" = "0009", "orders" = "0004" }
+  ```
+
+  `stapel-migration-lint . --write-baseline` writes it: for every app that
+  still has a MIG004 finding it records the app's newest migration number
+  in the nearest pyproject.toml (the file and table are created when
+  absent). An entry never moves down, and other keys are kept. Run it once
+  on upgrade, review the diff, and commit it. A malformed entry is a usage
+  error (exit 2).
 
 ## [0.90.0] — 2026-12-09
 

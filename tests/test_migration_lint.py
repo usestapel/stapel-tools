@@ -443,13 +443,13 @@ class TestNotNullAddField:
     def test_real_shape_invitation_phone_and_payload(self, tmp_path):
         # New tables plus FKs onto them in the same file are exempt; the two
         # columns added to the existing invitation table are not.
-        app = make_app(tmp_path, "workspaces")
+        app = make_app(tmp_path, "invites")
         make_migration(app, "0001_initial", [
             "migrations.CreateModel(name='WorkspaceInvitation', fields=["
             "('id', models.UUIDField(default=uuid.uuid4, primary_key=True)), "
             "('email', models.EmailField(max_length=254))])",
         ])
-        make_migration(app, "0014_membership_entry", [
+        make_migration(app, "0002_membership_entry", [
             "migrations.CreateModel(name='JoinRequest', fields=["
             "('id', models.UUIDField(default=uuid.uuid4, primary_key=True)), "
             "('payload', models.JSONField(blank=True, default=dict))])",
@@ -985,3 +985,189 @@ class TestMIG006DependencyNamesTheLabel:
         _migration_depending_on(app, "0009_audit", "stapel_eventstore", "0001_initial")
 
         assert [v for v in lint_paths([str(tmp_path)])[0] if v.rule == "MIG006"] == []
+
+
+# ---------------------------------------------------------------------------
+# MIG004 history: published fleet list, pyproject baseline, --write-baseline
+# ---------------------------------------------------------------------------
+
+from stapel_tools._mig004_published import PUBLISHED_BEFORE_DB_DEFAULT  # noqa: E402
+from stapel_tools.migration_lint import load_baseline, write_baseline  # noqa: E402
+
+PY_DEFAULT_ADD = (
+    "migrations.AddField(model_name='{model}', name='{field}', "
+    "field=models.CharField(blank=True, default='', max_length=16))"
+)
+
+
+def _invitation_app(tmp_path):
+    app = make_app(tmp_path, "workspaces")
+    make_migration(app, "0001_initial", [
+        "migrations.CreateModel(name='WorkspaceInvitation', fields=["
+        "('id', models.BigAutoField(primary_key=True))])",
+    ])
+    make_migration(app, "0014_membership_entry", [
+        PY_DEFAULT_ADD.format(model="workspaceinvitation", field="payload"),
+        PY_DEFAULT_ADD.format(model="workspaceinvitation", field="phone"),
+    ])
+    return app
+
+
+class TestMig004History:
+    # (1) a library with no configuration stays green on what it published
+    def test_published_fleet_migrations_need_no_configuration(self, tmp_path):
+        _invitation_app(tmp_path)
+        notifications = make_app(tmp_path, "notifications")
+        make_migration(notifications, "0001_initial", [
+            "migrations.CreateModel(name='NotificationLog', fields=["
+            "('id', models.BigAutoField(primary_key=True))])",
+        ])
+        make_migration(notifications, "0015_categories_inbox_quiet_hours", [
+            PY_DEFAULT_ADD.format(model="notificationlog", field="reason"),
+        ])
+        assert not (tmp_path / "pyproject.toml").exists()
+        violations, _ = run_lint(tmp_path)
+        assert violations == []
+
+    def test_the_published_list_names_the_two_live_cases(self):
+        assert "reason" in " ".join(
+            PUBLISHED_BEFORE_DB_DEFAULT["notifications"]["0015_categories_inbox_quiet_hours"]
+        )
+        assert PUBLISHED_BEFORE_DB_DEFAULT["workspaces"]["0014_membership_entry"] >= {
+            "workspaceinvitation.payload", "workspaceinvitation.phone",
+        }
+
+    # (2) a migration written after the list is graded in full
+    def test_a_new_migration_in_a_listed_app_is_graded(self, tmp_path):
+        app = _invitation_app(tmp_path)
+        make_migration(app, "0015_invitation_channel", [
+            PY_DEFAULT_ADD.format(model="workspaceinvitation", field="channel"),
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert violations[0].path.endswith("0015_invitation_channel.py")
+
+    def test_a_field_added_to_a_listed_migration_is_graded(self, tmp_path):
+        # The list names fields, not files: editing an old migration to add
+        # another column does not ride on its exemption.
+        app = _invitation_app(tmp_path)
+        make_migration(app, "0014_membership_entry", [
+            PY_DEFAULT_ADD.format(model="workspaceinvitation", field="payload"),
+            PY_DEFAULT_ADD.format(model="workspaceinvitation", field="phone"),
+            PY_DEFAULT_ADD.format(model="workspaceinvitation", field="locale"),
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert "'workspaceinvitation.locale'" in violations[0].message
+
+    def test_an_unlisted_app_is_graded_with_no_configuration(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0014_membership_entry", [
+            PY_DEFAULT_ADD.format(model="order", field="phone"),
+        ])
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+
+    # (3) no git: tags, history and a checkout are never consulted
+    def test_grading_never_runs_git(self, tmp_path, monkeypatch):
+        app = _invitation_app(tmp_path)
+        make_migration(app, "0015_invitation_channel", [
+            PY_DEFAULT_ADD.format(model="workspaceinvitation", field="channel"),
+        ])
+
+        def no_git(*args, **kwargs):
+            raise AssertionError(f"git consulted: {args!r}")
+
+        monkeypatch.setattr("stapel_tools.migration_lint.subprocess.run", no_git)
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+
+    # pyproject baseline
+    def _shop_with_history(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_add", [PY_DEFAULT_ADD.format(model="order", field="a")])
+        make_migration(app, "0003_add", [PY_DEFAULT_ADD.format(model="order", field="b")])
+        return app
+
+    @pytest.mark.parametrize("value", ['"0002"', "2", '"0002_add"'])
+    def test_baseline_exempts_up_to_its_number(self, tmp_path, value):
+        self._shop_with_history(tmp_path)
+        (tmp_path / "pyproject.toml").write_text(
+            f"[tool.stapel.migration_lint]\nmig004_baseline = {{ shop = {value} }}\n"
+        )
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004"]
+        assert violations[0].path.endswith("0003_add.py")
+
+    def test_baseline_also_covers_alterfield_tightening(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        make_migration(app, "0002_tighten", [TIGHTEN_STATUS.format(extra="")],
+                       marker="contract-phase")
+        (tmp_path / "pyproject.toml").write_text(
+            '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "0002" }\n'
+        )
+        violations, _ = run_lint(tmp_path)
+        assert violations == []
+
+    def test_baseline_for_another_app_does_not_apply(self, tmp_path):
+        self._shop_with_history(tmp_path)
+        (tmp_path / "pyproject.toml").write_text(
+            '[tool.stapel.migration_lint]\nmig004_baseline = { other = "0099" }\n'
+        )
+        violations, _ = run_lint(tmp_path)
+        assert rules(violations) == ["MIG004", "MIG004"]
+
+    @pytest.mark.parametrize("body", [
+        'mig004_baseline = "0002"',
+        'mig004_baseline = { shop = "latest" }',
+        "mig004_baseline = { shop = true }",
+    ])
+    def test_malformed_baseline_is_a_usage_error(self, tmp_path, body):
+        self._shop_with_history(tmp_path)
+        (tmp_path / "pyproject.toml").write_text(f"[tool.stapel.migration_lint]\n{body}\n")
+        with pytest.raises(SystemExit, match="mig004_baseline"):
+            run_lint(tmp_path)
+
+    def test_write_baseline_records_history_and_grades_what_follows(self, tmp_path, capsys):
+        app = self._shop_with_history(tmp_path)
+        (tmp_path / "pyproject.toml").write_text(
+            '[project]\nname = "shop"\n\n[tool.ruff]\nline-length = 100\n'
+        )
+        assert main([str(tmp_path), "--strict", "--write-baseline"]) == 0
+        text = (tmp_path / "pyproject.toml").read_text()
+        assert 'name = "shop"' in text and "line-length = 100" in text
+        assert load_baseline(tmp_path / "pyproject.toml") == {"shop": 3}
+        # the next migration is graded in full
+        make_migration(app, "0004_add", [PY_DEFAULT_ADD.format(model="order", field="c")])
+        assert main([str(tmp_path), "--strict"]) == 1
+        assert "0004_add.py" in capsys.readouterr().out
+
+    def test_write_baseline_creates_the_file_and_never_moves_down(self, tmp_path):
+        self._shop_with_history(tmp_path)
+        assert main([str(tmp_path), "--write-baseline"]) == 0
+        pyproject = tmp_path / "pyproject.toml"
+        assert load_baseline(pyproject) == {"shop": 3}
+        write_baseline(pyproject, {"shop": 1, "other": 7})
+        assert load_baseline(pyproject) == {"shop": 3, "other": 7}
+        assert pyproject.read_text().count("[tool.stapel.migration_lint]") == 1
+
+    def test_write_baseline_keeps_other_keys_of_the_table(self, tmp_path):
+        self._shop_with_history(tmp_path)
+        pyproject = tmp_path / "pyproject.toml"
+        pyproject.write_text(
+            '[tool.stapel.migration_lint]\nmig004_baseline = { shop = "0001" }\n'
+            'future_key = 1\n\n[tool.other]\nx = 2\n'
+        )
+        assert main([str(tmp_path), "--write-baseline"]) == 0
+        text = pyproject.read_text()
+        assert "future_key = 1" in text and "[tool.other]" in text
+        assert load_baseline(pyproject) == {"shop": 3}
+
+    def test_write_baseline_without_findings_writes_nothing(self, tmp_path):
+        app = make_app(tmp_path)
+        make_migration(app, "0001_initial", [CREATE_ORDER])
+        assert main([str(tmp_path), "--write-baseline"]) == 0
+        assert not (tmp_path / "pyproject.toml").exists()
