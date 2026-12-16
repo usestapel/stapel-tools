@@ -35,7 +35,7 @@ PYTHON ?= python
 # `preset-gate` holds every composite's installed preset.py equal to
 # STAPEL_LIBS (apps, order, mounts, defaults shape, frontend pairs). It reads
 # the INSTALLED composites, so it needs the `test` extra.
-.PHONY: kmp-vendor check lint test nav-sync sibling-lint peer-graph pins-check hooks-doctor preset-gate composite-gates golden golden-update registry-export registry-export-check release-check
+.PHONY: cdn-inversion kmp-vendor check lint test nav-sync sibling-lint peer-graph pins-check hooks-doctor preset-gate composite-gates golden golden-update registry-export registry-export-check release-check
 
 check: hooks-doctor lint sibling-lint nav-sync kmp-vendor registry-export-check preset-gate golden test
 
@@ -90,6 +90,14 @@ composite-gates:
 
 peer-graph:
 	$(PYTHON) scripts/check_npm_peer_graph.py
+
+# Inversion run of stapel-cdn-lint: `git archive` of every CDN holder's
+# pre-fix tag (must be red, counts asserted) and fixed tag (must be clean),
+# from the sibling checkouts under SIBLING_ROOT. Needs those checkouts and
+# their tags, so it is not part of `check`; run it before a release that
+# touches cdn_lint.py.
+cdn-inversion:
+	$(PYTHON) scripts/cdn_lint_inversion.py $(if $(SIBLING_ROOT),--sibling-root $(SIBLING_ROOT),)
 
 # Network: every registry pin's ceiling admits PyPI's newest release (PIN002).
 pins-check:

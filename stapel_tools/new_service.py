@@ -156,6 +156,7 @@ def make_context(
         keys_for_apps,
         moderation_selected,
         realtime_selected,
+        render_bootstrap_cdn_claims,
         render_bootstrap_seed,
         render_bootstrap_starter,
         render_dev_wiring,
@@ -210,6 +211,7 @@ def make_context(
         "BOOTSTRAP_SEED": render_bootstrap_seed(
             selected_keys, instance_workspace=instance_workspace_selected(selected_keys, comp)),
         "BOOTSTRAP_STARTER": render_bootstrap_starter(selected_keys),
+        "BOOTSTRAP_CDN_CLAIMS": render_bootstrap_cdn_claims(selected_keys),
         # Plain string (see HAS_CDN): appended to the service conftest.
         "PYTEST_PLUGINS": render_pytest_plugins(selected_keys),
         # Raw file body, not a template (see generate_service_files).

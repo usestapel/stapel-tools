@@ -364,8 +364,9 @@ def render_cdn_lib_ts(slug: str) -> str:
     blocking here).
 
     ``@stapel/profiles-react/default``'s ``ProfileSettings`` stores/reads a
-    raw CDN reference (``Profile.avatar``, ``"<type>/<hash>"`` —
-    stapel-profiles' own ``CdnImageField``) but never resolves it to a
+    raw CDN reference (``Profile.avatar``, ``"<type>/<hash>"`` in a
+    polymorphic ``CdnRefField`` since stapel-profiles 0.24.0 — it also holds
+    URLs and Gravatar hashes) but never resolves it to a
     displayable URL itself; that is the ``avatarUrlFor(ref)`` prop it takes
     (wired in by ``render_modules_tsx``/``render_routes_tsx`` below when cdn
     is selected). The served URL shape mirrors stapel-cdn's own server-side

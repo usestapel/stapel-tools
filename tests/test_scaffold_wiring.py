@@ -678,3 +678,34 @@ def test_anonymous_add_on_a_scaffolded_project(tmp_path):
         "no_session_add": 401, "mint": 201, "guest_add": 200,
         "guest_lines": 1, "guest_cart": 1,
     }, result
+
+
+# ─── CDN refs by construction: claim reconcile in bootstrap and beat ────────
+
+
+def test_a_claim_holder_service_reconciles_its_claims(tmp_path):
+    proj = _create(tmp_path, "cc", "monolith", ["listings"])
+    svc = proj / "svc-cc"
+    boot = (svc / "bootstrap.sh").read_text()
+    assert 'optional "cdn-claims" python manage.py cdn_claims_sync' in boot
+    assert 'optional "cdn-claims-audit" python manage.py cdn_claims_audit' in boot
+    assert boot.index("cdn-claims-audit") < boot.rindex("bootstrap_done")
+    assert boot.index('"cdn-claims"') < boot.index("cdn-claims-audit")
+    text = _settings_text(proj, "monolith")
+    assert "from stapel_core.django.cdn.tasks import get_cdn_claims_beat_schedule" in text
+    assert "**get_cdn_claims_beat_schedule()," in text
+
+
+def test_no_claim_holder_no_reconcile(tmp_path):
+    proj = _create(tmp_path, "nc", "monolith", ["reviews"])
+    assert "cdn_claims_sync" not in (proj / "svc-nc" / "bootstrap.sh").read_text()
+    assert "get_cdn_claims_beat_schedule" not in _settings_text(proj, "monolith")
+
+
+def test_generated_models_carry_the_cdn_example_and_lint_clean(tmp_path):
+    from stapel_tools import cdn_lint
+
+    proj = _create(tmp_path, "mx", "monolith", ["listings"])
+    models = list(proj.rglob("models.py"))
+    assert models and all("CdnRefListField" in m.read_text() for m in models)
+    assert cdn_lint.lint_project(proj) == []

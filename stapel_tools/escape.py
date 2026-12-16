@@ -243,6 +243,12 @@ _register(
 )
 
 _register(
+    "stapel-cdn-lint", False,
+    "a CDN ref finding (no noqa: CDN_EXEMPT_FIELDS with a reason is the only waiver)",
+    "CDN001", "CDN002", "CDN003", "CDN004", "CDN005",
+)
+
+_register(
     "stapel-surface-lint", True, "the reported line",
     "SUR001", "SUR002", "SUR003",
 )

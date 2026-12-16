@@ -2,6 +2,72 @@
 
 ## [Unreleased]
 
+### Added — `stapel-cdn-lint`: a CDN ref is stored in a `CdnRef*` field, nowhere else
+
+stapel-cdn reaps every upload nobody claims 48 hours after upload. Before
+stapel-core 0.105.0 each module registered its claims by hand, in four
+dialects, and forgot it elsewhere: a host project lost every post photo two
+days after upload because the posts library never claimed. Core 0.105.0 made
+the field type own the claim (`CdnRefField` / `CdnRefListField` +
+`cdn_claim = CdnClaim(...)`); this release adds the static guard, composed
+into `stapel-verify` (and so into every generated project's and library's
+pre-commit and CI).
+
+* **`stapel_tools/cdn_lint.py`** (`stapel-cdn-lint`, AST only, `--json`,
+  `--strict`):
+  * **CDN001** (error) a plain `CharField` / `TextField` / `JSONField` /
+    `ArrayField` named in core's `MEDIA_FIELD_NAMES` (read from the installed
+    core's source, no Django import; a fallback copy is held equal by a test),
+    or hinted as CDN by `help_text`, comment or a CDN-ref validator. Waiver:
+    `CDN_EXEMPT_FIELDS = {"field": "reason"}` (the attribute boot check
+    `stapel_core.cdn.E003` reads); an empty reason is itself CDN001.
+  * **CDN002** (error) `sync_cdn_refs(...)`, or the comm name
+    `"cdn.refs_sync"` / `"cdn.ref.sync"`, outside stapel-core and stapel-cdn.
+  * **CDN003** (error) `.update()` / `.bulk_update()` / `._raw_delete()` of a
+    claim model writing a ref, `watch` or `entity_id` field (with `F()` named),
+    and raw SQL writing a claim model's table, outside `claims.update` /
+    `claims.bulk_update` or before a `claims.resync`. Reads migrations newer
+    than the app's adoption of the type.
+  * **CDN004** (error) a claim model whose `cdn_claim` has no `proof=`, or
+    whose proof does not resolve to a test using
+    `stapel_cdn.testing.sweep_survival`.
+  * **CDN005** (warning) a library claim on the derived identity, or a stated
+    identity no test pins.
+  Every message names the fix. No `# noqa`: the exemption with a reason is
+  the only waiver.
+* **Inversion run** — `scripts/cdn_lint_inversion.py` (`make cdn-inversion`)
+  lints `git archive` of each holder's pre-fix tag and fixed tag:
+  posts v0.2.3 CDN001x2 → v0.3.0 clean; feed v0.1.0 CDN001x1 → v0.2.0 clean;
+  profiles v0.23.4 CDN001x1 CDN002x1 → v0.24.0 clean; listings v0.30.3
+  CDN001x1 CDN002x2 → v0.31.0 clean; chat v0.17.0 CDN001x1 CDN002x2 →
+  v0.18.0 clean; orders v0.2.2 CDN001x2 → v0.3.0 clean; reservations v0.1.0
+  CDN001x1 → v0.2.0 clean; categories v0.25.3 CDN001x3 → v0.26.1 clean;
+  mailtrap v0.2.1 CDN001x1 → v0.2.2 clean (exemption); courses v0.1.0
+  CDN001x1 and cms v0.1.0 CDN001x3 CDN002x1 with their fixes pending.
+  moderation (`evidence`) and search (`card`) hold refs under neutral names
+  that no AST rule sees; `manage.py cdn_claims_audit` walks the rows for
+  that class.
+* **Scaffold.** A service whose selection holds a claim module gets
+  `optional "cdn-claims" python manage.py cdn_claims_sync` and
+  `optional "cdn-claims-audit" python manage.py cdn_claims_audit` in
+  `bootstrap.sh`, and `**get_cdn_claims_beat_schedule()` (daily `--since 72h`
+  plus the weekly full scan, `stapel_core.cdn.W001`) in its beat schedule.
+  Generated `models.py` files carry a commented `CdnRefField` /
+  `CdnRefListField` + `cdn_claim` example with its proof-test stub, and
+  `AGENTS.md` states the rule in one line.
+* The `stapel-core` floor of the `test` extra is 0.105.0.
+
+### Changed — registry pins follow PyPI and npm
+
+CI's strict pin gate (PIN002) and the `--registry` stale-pin gate refused the
+old rows. PyPI: stapel-core 0.105.1, stapel-cdn 0.33.0, stapel-profiles
+0.24.0, stapel-categories 0.26.1, stapel-chat 0.18.0, stapel-listings 0.31.0,
+stapel-moderation 0.10.0, stapel-orders 0.3.0 (the CDN-claims wave: ref
+fields become `CdnRef*`, `AlterField` migrations with no DDL, no new
+setting). npm: `@stapel/cdn-react` 0.10.0, `@stapel/chat-react` 0.26.1,
+`@stapel/image` 0.6.1 (every pair's peer range admits it). Goldens move only
+in the frontend version stamps.
+
 ## [0.91.0] — 2026-12-12
 
 Minor: MIG004 refuses a NOT NULL column with only a Python default, which

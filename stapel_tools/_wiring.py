@@ -240,8 +240,49 @@ application = build_websocket_application(http_application=http_application)
 TASKSTORE_BEAT = ("stapel_core.django.taskstore.beat", "get_taskstore_beat_schedule")
 
 
+#: Registry keys whose installed apps store CDN refs in a claiming field
+#: (stapel-core 0.105.0 ``CdnRef*`` + ``cdn_claim``). Composites are listed
+#: for their members. A selection holding any of them gets the claim
+#: reconcile: two bootstrap steps and the beat entries below.
+CDN_CLAIM_HOLDERS = frozenset({
+    "categories", "chat", "cms", "courses", "feed", "listings", "moderation",
+    "orders", "profiles", "reservations",
+    "booking", "classified", "shop", "social",
+})
+
+#: stapel-core's claim reconcile (daily ``--since 72h`` + weekly full scan).
+#: A beat process with claim models and without both entries trips
+#: ``stapel_core.cdn.W001``.
+CDN_CLAIMS_BEAT = ("stapel_core.django.cdn.tasks", "get_cdn_claims_beat_schedule")
+
+
+def cdn_claims_selected(libs: list[str]) -> bool:
+    return bool(CDN_CLAIM_HOLDERS & set(libs))
+
+
+#: ``optional``, not ``require``: a failed reconcile degrades the boot and is
+#: named in the log; it does not take the API down. The audit after it reports
+#: refs held outside a claiming field (exit 1 on a hit, which degrades too).
+CDN_CLAIMS_BOOTSTRAP = """
+# optional: re-assert every CDN claim this service's models hold (additive and
+# idempotent: it never releases), then report refs stored outside a claiming
+# field. Unclaimed media is reaped 48 h after upload; a lost publish is
+# repaired here and by the daily beat entry.
+optional "cdn-claims" python manage.py cdn_claims_sync
+optional "cdn-claims-audit" python manage.py cdn_claims_audit
+"""
+
+
+def render_bootstrap_cdn_claims(libs: list[str]) -> str:
+    return CDN_CLAIMS_BOOTSTRAP if cdn_claims_selected(libs) else ""
+
+
 def render_beat_schedule(libs: list[str], *, flavor: str = "monolith") -> str:
     sources = beat_sources(libs)
+    # The service tier runs beat; a minimal project runs it only when some
+    # module already brought a schedule (and celery with it).
+    if cdn_claims_selected(libs) and (sources or flavor == "monolith"):
+        sources = [*sources, CDN_CLAIMS_BEAT]
     if not sources:
         return ""
     if flavor == "monolith":

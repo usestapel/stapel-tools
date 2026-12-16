@@ -43,8 +43,10 @@ test = [
     "djangorestframework>=3.18",
     "drf-spectacular",
     # 0.97.0: contract profile 2 (tests/test_contract_profile.py); 0.98.1: a
-    # shut registration door is presets.W001 (tests/test_auth_kinds_doors.py).
-    "stapel-core>=0.98.1,<1",
+    # shut registration door is presets.W001 (tests/test_auth_kinds_doors.py);
+    # 0.105.0: MEDIA_FIELD_NAMES, the vocabulary stapel-cdn-lint reads
+    # (tests/test_cdn_lint.py holds the fallback copy equal to it).
+    "stapel-core>=0.105.0,<1",
     # `stapel-fixture-lint`'s VOC001 goes through the shipped JSON Schema when
     # this is installed and through the structural checks alone when it is not.
     # Declared here so CI really takes the schema branch: an optional import
@@ -158,6 +160,7 @@ stapel-po-prune = "stapel_tools.po_prune:main"
 stapel-makemessages = "stapel_tools.makemessages:main"
 stapel-surface-lint = "stapel_tools.surface_lint:main"
 stapel-index-lint = "stapel_tools.index_lint:main"
+stapel-cdn-lint = "stapel_tools.cdn_lint:main"
 stapel-escape-lint = "stapel_tools.escape_lint:main"
 stapel-registry-check = "stapel_tools.registry_check:main"
 stapel-verify = "stapel_tools.verify:main"

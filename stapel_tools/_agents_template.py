@@ -106,6 +106,13 @@ pre-commit hook fails the commit when it drifts).
   validation error (URL001). Always pass an explicit `max_length` (500+
   unless you have a specific reason for less).
 
+## 4a. CDN refs — only in a `CdnRef*` field
+
+- A CDN ref is stored in a `CdnRefField` / `CdnRefListField` (with
+  `cdn_claim = CdnClaim(...)` on the model), nowhere else — the field claims
+  it on every write; any other storage is reaped 48 h after upload
+  (CDN001-005; queryset writes go through `claims.update(...)`).
+
 ## 4b. Dev env vs stands — the committed `.env.local` is LOCAL-ONLY
 
 - `.env.local` IS committed by design (clone → compose up must just work). It
@@ -149,7 +156,7 @@ invents output from nothing.
 {{FRONTEND_SECTION}}
 ## Verify before you claim done
 
-    stapel-verify .          # composes every backend linter above (R/SWAP/CFG/URL/AUTHZ/ADO/MIG/DOC/NGX codes); exit 0 required
+    stapel-verify .          # composes every backend linter above (R/SWAP/CFG/URL/AUTHZ/ADO/MIG/DOC/NGX/CDN codes); exit 0 required
     npx eslint .              # frontend/, if this project has one
 
 `stapel-verify` runs `stapel_tools.lint` (R001-R008), `adoption_lint`
@@ -161,7 +168,7 @@ check on that path, a re-mint from a token's own stale claims, a `get_user`
 override that dropped Django's lifecycle check, a revocation written into a
 per-service cache namespace its peers cannot see), `config_lint` (CFG000-008), `migration_lint` (MIG-codes,
 expand/contract), `swap_lint` (SWAP001/SWAP002), `doc_lint` (DOC001) and
-`nginx_cache_lint` (NGX001-004) in one pass — no reimplemented rules, pure
+`nginx_cache_lint` (NGX001-004), `cdn_lint` (CDN001-005) in one pass — no reimplemented rules, pure
 composition. A green run is required before calling backend work done; a
 green `npx eslint` (with `@stapel/eslint-plugin`'s flat config) is required
 before calling frontend work done.

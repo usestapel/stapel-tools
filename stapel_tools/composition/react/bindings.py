@@ -194,7 +194,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.9.1",
+        version="0.10.0",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
@@ -207,7 +207,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # FRONTEND_IMAGE_VERSION 0.5.0 meets.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.26.0",
+        version="0.26.1",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
