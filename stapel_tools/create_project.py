@@ -80,8 +80,11 @@ STAPEL_LIBS = {
         # marks only broker-accepted events, one terminal Task outcome.
         # No migration; the scaffold sets no new key. 0.104.0: gated_urls
         # outside_canon and the INFO check mounts.I001 (additive, no migration).
-        "pin": "0.104.0",
-        "ahead_of_pypi": False,  # PyPI 0.104.0 @ 2026-12-12 (pypi.org JSON)
+        # 0.105.0/0.105.1: CdnRefField / CdnRefListField own the CDN
+        # claim (E003 staged as a warning, W001 for the beat reconcile,
+        # cdn_claims_sync / cdn_claims_audit); no migration, no new key.
+        "pin": "0.105.1",
+        "ahead_of_pypi": False,  # PyPI 0.105.1 @ 2026-12-16 (pypi.org JSON)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -139,8 +142,10 @@ STAPEL_LIBS = {
         # 0.31.4: a voice note is served with its audio Content-Type; no
         # migration, no new setting. 0.32.0: a private document downloads
         # under its original name; .3gp/.m4v accepted; no migration.
-        "pin": "0.32.0",
-        "ahead_of_pypi": False,  # PyPI 0.32.0 @ 2026-12-10 (pypi.org JSON)
+        # 0.33.0: stapel_cdn.testing (sweep survival) and the dry-run
+        # sweep probe; no migration, no new setting.
+        "pin": "0.33.0",
+        "ahead_of_pypi": False,  # PyPI 0.33.0 @ 2026-12-16 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -166,8 +171,10 @@ STAPEL_LIBS = {
         "default": False,
         # 0.23.0: the `profiles.social_graph` Function stapel-feed's home feed
         # reads (SOCIAL_GRAPH_FUNCTION); a lower pin answers 503 on /feed.
-        "pin": "0.23.3",
-        "ahead_of_pypi": False,  # PyPI 0.23.3 @ 2026-11-20 (pip index versions)
+        # 0.24.0: avatar is a CdnRefField (AlterField, no DDL); the
+        # claim is registered on every write path.
+        "pin": "0.24.0",
+        "ahead_of_pypi": False,  # PyPI 0.24.0 @ 2026-12-16 (pypi.org JSON)
         # The language catalogue (names + flags) a fresh app's settings screen
         # offers; empty until this runs (idempotent: fills only empty fields).
         "seed": ["python manage.py sync_languages"],
@@ -304,8 +311,9 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Category tree & feature schema",
         "default": False,
-        "pin": "0.25.3",
-        "ahead_of_pypi": False,  # PyPI 0.25.3 @ 2026-11-20 (pip index versions)
+        # 0.26.0/0.26.1: icons are CdnRefFields (AlterField, no DDL).
+        "pin": "0.26.1",
+        "ahead_of_pypi": False,  # PyPI 0.26.1 @ 2026-12-16 (pypi.org JSON)
         "http": True,
         # Onboarded 2026-07-11 assuming the "bakes api/ into its own urls"
         # second-wave shape (like calendar/video) — actually reads the SAME
@@ -365,8 +373,10 @@ STAPEL_LIBS = {
         # attachment (LOCATION_ATTACHMENTS, off; AttachmentResponse.key is
         # nullable). 0.17.0: reply_preview, a message by id and
         # GET capabilities; no migration, no setting.
-        "pin": "0.17.0",
-        "ahead_of_pypi": False,  # PyPI 0.17.0 @ 2026-12-10 (pypi.org JSON)
+        # 0.18.0: attachments are a CdnRefListField; the hand-rolled
+        # claim sync is gone (AlterField, no DDL, no setting).
+        "pin": "0.18.0",
+        "ahead_of_pypi": False,  # PyPI 0.18.0 @ 2026-12-16 (pypi.org JSON)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -440,8 +450,10 @@ STAPEL_LIBS = {
         # 0.29.0: `listings.bookables`, the resolver the booking preset
         # registers for stapel-reservations' `listing` type (unpriced
         # listings included).
-        "pin": "0.30.3",
-        "ahead_of_pypi": False,  # PyPI 0.30.3 @ 2026-11-20 (pip index versions)
+        # 0.31.0: images are CdnRefListFields; the save() claim override
+        # is gone (AlterField, no DDL, no setting).
+        "pin": "0.31.0",
+        "ahead_of_pypi": False,  # PyPI 0.31.0 @ 2026-12-16 (pypi.org JSON)
         "http": True,
         # Same fix/rationale as "categories" above: stapel-listings/urls.py's
         # own docstring says hosts mount it under their own ".../api/"
@@ -562,8 +574,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Cross-target moderation (reports, verdicts, sanctions, appeals)",
         "default": False,
-        "pin": "0.9.1",
-        "ahead_of_pypi": False,  # PyPI 0.9.1 @ 2026-11-20 (pip index versions)
+        # 0.10.0: evidence media is claimed (Report/Verdict cdn_claim);
+        # no schema change.
+        "pin": "0.10.0",
+        "ahead_of_pypi": False,  # PyPI 0.10.0 @ 2026-12-16 (pypi.org JSON)
         "http": True,
         "url_prefix": "moderation/",
         "requires": [],
@@ -580,8 +594,9 @@ STAPEL_LIBS = {
         "default": False,
         # 0.2.1: a visitor with no session reads the empty cart (200); 0.2.0
         # answered the cold guest read with 401.
-        "pin": "0.2.2",
-        "ahead_of_pypi": False,  # PyPI 0.2.2 @ 2026-11-20 (pip index versions)
+        # 0.3.0: line images are CdnRefFields (AlterField, no DDL).
+        "pin": "0.3.0",
+        "ahead_of_pypi": False,  # PyPI 0.3.0 @ 2026-12-16 (pypi.org JSON)
         "http": True,
         # stapel_orders/urls.py contributes "v1/" under the host's prefix.
         "url_prefix": "orders/api/",
@@ -1412,8 +1427,9 @@ FRONTEND_IMAGE_PACKAGE = "@stapel/image"
 # generated project that installs the pairs' own image renderer at a version
 # BELOW what those pairs ship against gets two copies of it in the tree.
 # 0.5.0 (`npm view @stapel/image dist-tags`, 2026-12-12): chat-react 0.26.0
-# peers `">=0.5.0 <1.0.0"`.
-FRONTEND_IMAGE_VERSION = "0.5.0"
+# peers `">=0.5.0 <1.0.0"`. 0.6.1 (`npm view @stapel/image version`,
+# 2026-12-16): what npm serves; every pair's peer range admits it.
+FRONTEND_IMAGE_VERSION = "0.6.1"
 
 
 # Broker per project type: minimal never gets one, microservices requires one

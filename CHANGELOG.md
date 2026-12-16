@@ -57,6 +57,17 @@ pre-commit and CI).
   `AGENTS.md` states the rule in one line.
 * The `stapel-core` floor of the `test` extra is 0.105.0.
 
+### Changed — registry pins follow PyPI and npm
+
+CI's strict pin gate (PIN002) and the `--registry` stale-pin gate refused the
+old rows. PyPI: stapel-core 0.105.1, stapel-cdn 0.33.0, stapel-profiles
+0.24.0, stapel-categories 0.26.1, stapel-chat 0.18.0, stapel-listings 0.31.0,
+stapel-moderation 0.10.0, stapel-orders 0.3.0 (the CDN-claims wave: ref
+fields become `CdnRef*`, `AlterField` migrations with no DDL, no new
+setting). npm: `@stapel/cdn-react` 0.10.0, `@stapel/chat-react` 0.26.1,
+`@stapel/image` 0.6.1 (every pair's peer range admits it). Goldens move only
+in the frontend version stamps.
+
 ## [0.91.0] — 2026-12-12
 
 Minor: MIG004 refuses a NOT NULL column with only a Python default, which
