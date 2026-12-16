@@ -51,6 +51,8 @@ TABLE: list[tuple[str, str, dict[str, int], Optional[str]]] = [
     ("stapel-chat", "v0.17.0", {"CDN001": 1, "CDN002": 2}, "v0.18.0"),
     ("stapel-orders", "v0.2.2", {"CDN001": 2}, "v0.3.0"),
     ("stapel-reservations", "v0.1.0", {"CDN001": 1}, "v0.2.0"),
+    # v0.10.0 claims the evidence but names a proof test that does not exist
+    # (CDN004); it stays pending until a release whose proof resolves.
     ("stapel-moderation", "v0.9.3", {}, None),
     ("stapel-categories", "v0.25.3", {"CDN001": 3}, "v0.26.1"),
     ("stapel-search", "v0.18.4", {}, "v0.18.5"),
