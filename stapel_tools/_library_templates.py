@@ -8,6 +8,7 @@ Placeholders: {{SLUG}} (dash name, e.g. "search"), {{PKG}} (stapel_search),
 {{NAME_DASH}} (stapel-search), {{NAMESPACE}} (STAPEL_SEARCH), {{TITLE}},
 {{CAMEL}} (Search), {{YEAR}}.
 """
+from ._templates import CDN_MODEL_EXAMPLE
 
 PYPROJECT = '''[build-system]
 requires = ["setuptools>=68", "wheel"]
@@ -171,10 +172,11 @@ House rules (docs/library-standard.md §3.8):
 - cross-service references are UUID fields, not FKs;
 - the user model is only ``settings.AUTH_USER_MODEL``;
 - index names must be <= 30 characters (models.E034);
-- journal-style models get a read-only ModelAdmin.
+- journal-style models get a read-only ModelAdmin;
+- a CDN ref is stored in a ``CdnRef*`` field, nowhere else (example below).
 """
 # from django.db import models
-'''
+''' + "\n" + CDN_MODEL_EXAMPLE.replace("{{MODULE}}", "{{SLUG_U}}")
 
 DTO = '''"""Dataclass DTOs — the API models of {{NAME_DASH}} (never ORM instances)."""
 from dataclasses import dataclass

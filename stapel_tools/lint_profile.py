@@ -114,6 +114,7 @@ LINTER_SURFACES: dict[str, str] = {
     "stapel-swap-lint": "python",
     "stapel-surface-lint": "python",
     "stapel-index-lint": "python",
+    "stapel-cdn-lint": "python",
     "stapel-api-lint": "python",
     "stapel-schema-lint": "python",
     "stapel-bounds-lint": "python",

@@ -684,11 +684,48 @@ class {{MODULE_CAP}}Config(AppConfig):
     verbose_name = "{{TITLE}}"
 """
 
+#: The commented example every generated ``models.py`` carries: a CDN ref
+#: (an uploaded image, an attachment) lives in a ``CdnRef*`` field, which
+#: registers the claim on every write path. ``stapel-cdn-lint`` (CDN001-005,
+#: composed into stapel-verify) refuses any other storage.
+CDN_MODEL_EXAMPLE = """\
+# A CDN ref (an uploaded photo, an attachment) is stored in a CdnRef* field and
+# nowhere else: the field claims it on every write, and stapel-cdn reaps every
+# unclaimed upload 48 h after upload (stapel-cdn-lint CDN001-CDN005).
+#
+# from stapel_core.django.cdn import CdnClaim, CdnRefField, CdnRefListField
+#
+# class Post(models.Model):
+#     status = models.CharField(max_length=16, default="live")
+#     images = CdnRefListField(blank=True)             # list of refs
+#     cover = CdnRefField(blank=True, default="")      # one ref
+#
+#     cdn_claim = CdnClaim(
+#         service="{{MODULE}}", entity_type="post",     # frozen claim identity
+#         live=lambda post: post.status != "deleted",   # soft delete releases
+#         watch=("status",),                            # fields `live` reads
+#         proof="tests/test_cdn_claims.py::test_post_media_survives_sweep",
+#     )
+#
+# Queryset writes to those fields go through
+# `stapel_core.django.cdn.claims.update(queryset, ...)`, never `.update()`.
+# The proof is a real sweep over the module's own write path:
+#
+# def test_post_media_survives_sweep(client, user):
+#     from stapel_cdn.testing import sweep_survival
+#     with sweep_survival() as media:
+#         ref = media.upload_image(user, kind="post")
+#         post_id = create_post_over_http(client, images=[ref])
+#         media.assert_survives(ref)
+#         delete_post_over_http(client, post_id)
+#         media.assert_reaped(ref)
+"""
+
 MODELS_PY = """\
 from django.db import models  # noqa: F401 — import kept ready for the first model
 
 # Add service-specific models here
-"""
+""" + "\n" + CDN_MODEL_EXAMPLE
 
 ADMIN_PY = """\
 from django.contrib import admin  # noqa: F401 — import kept ready for the first registration
@@ -1009,7 +1046,7 @@ from django.db import models  # noqa: F401 — import kept ready for the first m
 
 
 # Add {{MODULE}} models here
-"""
+""" + "\n" + CDN_MODEL_EXAMPLE
 
 MODULE_ADMIN = """\
 from django.contrib import admin  # noqa: F401 — import kept ready for the first registration

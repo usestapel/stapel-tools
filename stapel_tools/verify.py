@@ -110,6 +110,16 @@ Linters composed (in this order)
   ``features_search``, ``description_en`` and ``geohash`` were written into
   the legacy index and read by no query, for years, because writing a field
   and reading a field are different files and nothing connected them.)
+* ``stapel_tools.cdn_lint``        — CDN001-005 (a CDN ref is stored in a
+  ``CdnRef*`` field, nowhere else: stapel-cdn reaps every upload nobody
+  claims 48 hours after upload, and before stapel-core 0.105.0 each module
+  registered its claim by hand — a posts library that never claimed lost
+  every photo of a host project two days after upload. CDN001 a media-named
+  or CDN-hinted plain column, CDN002 a hand-rolled ``sync_cdn_refs`` /
+  ``cdn.refs_sync`` call, CDN003 a queryset ``update`` / ``bulk_update`` /
+  raw SQL write that bypasses the claiming field, CDN004 a claim without a
+  resolvable sweep-survival proof, CDN005 (warning) a library claim on the
+  derived identity. Silent in a tree with no Django models.)
 * ``stapel_tools.surface_lint``    — SUR-codes (pre-merge gate against
   reinventing what the fleet already publishes: a permission class the project
   re-declares under a published name, a displaced symbol used where its
@@ -224,6 +234,7 @@ from . import (
     api_lint,
     authz_lint,
     bounds_lint,
+    cdn_lint,
     config_lint,
     doc_lint,
     env_address_lint,
@@ -361,6 +372,13 @@ def run_index_lint(project: Path) -> LinterReport:
     return LinterReport("stapel-index-lint", errors, warnings, _to_dicts(findings), notes)
 
 
+def run_cdn_lint(project: Path) -> LinterReport:
+    notes: list[str] = []
+    findings = cdn_lint.lint_project(project, notes=notes)
+    errors, warnings = _count(findings)
+    return LinterReport("stapel-cdn-lint", errors, warnings, _to_dicts(findings), notes)
+
+
 def run_surface_lint(project: Path, search_roots: list[Path]) -> LinterReport:
     notes: list[str] = []
     findings = surface_lint.lint_project(
@@ -464,6 +482,7 @@ COMPOSED_LINTERS: tuple[str, ...] = (
     "stapel-doc-lint",
     "stapel-surface-lint",
     "stapel-index-lint",
+    "stapel-cdn-lint",
     "stapel-nginx-cache-lint",
     "stapel-env-address-lint",
     "stapel-image-lint",
@@ -583,6 +602,7 @@ def verify_project(
         ("stapel-doc-lint", lambda: run_doc_lint(project)),
         ("stapel-surface-lint", lambda: run_surface_lint(project, search_roots)),
         ("stapel-index-lint", lambda: run_index_lint(project)),
+        ("stapel-cdn-lint", lambda: run_cdn_lint(project)),
         ("stapel-nginx-cache-lint", lambda: run_nginx_cache_lint(project)),
         ("stapel-env-address-lint", lambda: run_env_address_lint(project)),
         ("stapel-image-lint", lambda: run_image_lint(project)),
