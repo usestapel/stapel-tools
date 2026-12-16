@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.92.0] — 2026-12-16
+
+Minor: `stapel-verify` composes `stapel-cdn-lint`, whose CDN001-CDN004 are
+errors — a tree that stores a CDN ref outside a `CdnRef*` field, or claims by
+hand, turns red on upgrade. Holder releases that pass: posts 0.3.0, feed
+0.2.0, profiles 0.24.0, listings 0.31.0, chat 0.18.0, orders 0.3.0,
+reservations 0.2.0, categories 0.26.1, mailtrap 0.2.2, search 0.18.5.
+
 ### Added — `stapel-cdn-lint`: a CDN ref is stored in a `CdnRef*` field, nowhere else
 
 stapel-cdn reaps every upload nobody claims 48 hours after upload. Before
