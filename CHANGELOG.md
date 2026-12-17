@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Changed — registry and frontend pins follow PyPI and npm (2026-12-17)
+
+PIN002 and the `--registry` stale-pin gate refused the previous rows, so main
+was red. PyPI (`pip index versions`): stapel-core 0.106.0, stapel-billing
+0.29.0, stapel-cdn 0.35.0, stapel-realtime 0.3.0, stapel-auth 0.57.1,
+stapel-notifications 0.34.3, stapel-attributes 0.9.6, stapel-mailtrap 0.2.2,
+stapel-video 0.14.2, stapel-search 0.18.5, stapel-moderation 0.10.1. npm
+(`npm view`): `@stapel/core` 0.35.0, `@stapel/eslint-plugin` ^0.21.0,
+`@stapel/cdn-react` 0.11.0, `@stapel/auth-react` 0.33.0,
+`@stapel/billing-react` 0.15.0, `@stapel/chat-react` 0.27.0. Goldens move only
+in the frontend `package.json`, `nav.generated.ts` and `stapel.composition.json`
+version stamps; the Python pins render into the requirements files, which no
+golden covers.
+
+Upgrade notes the new floors carry into generated projects: stapel-core 0.106
+reads bool settings strictly (`conf.E005`; a non-boolean string fails
+`manage.py check`), stapel-realtime 0.3 sends no journal frame on a resumable
+socket before the client's `hello`, stapel-cdn 0.35 downscales stored originals
+to 24 MP by default (`MAX_STORED_PIXELS`) and adds migration 0012.
+
 ## [0.92.0] — 2026-12-16
 
 Minor: `stapel-verify` composes `stapel-cdn-lint`, whose CDN001-CDN004 are
