@@ -1176,7 +1176,7 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.34.0 (2026-12-09): `npm view @stapel/core version` -> 0.34.0, the minor
     # where every pair's client refreshes the session on 401 (the auth seam);
     # `@stapel/auth-react` 0.30.0 and later peer `>=0.34.0`.
-    "@stapel/core": "0.35.0",
+    "@stapel/core": "0.36.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has
