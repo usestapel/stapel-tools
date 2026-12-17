@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from stapel_tools import escape_lint
 from stapel_tools import frontend_delivery_lint as fdl
 
 # ---------------------------------------------------------------------------
@@ -768,6 +769,22 @@ class TestUnreadableIsLoud:
         findings = by_rule(fdl.lint_project(target), "FED005")
         assert len(findings) == 1
         assert "variable" in findings[0].message
+        assert Path(findings[0].path) == target / "docker-compose.prod.yml"
+        assert findings[0].line == 5
+
+    def test_reviewed_mount_is_not_a_stale_escape(self, tmp_path):
+        target = project(tmp_path, {
+            "nginx/prod.conf": CANON_CONF,
+            "docker-compose.prod.yml": (
+                "services:\n"
+                "  nginx:\n"
+                "    image: nginx:alpine\n"
+                "    volumes:\n"
+                "      - ${FRONTEND_DIR}:/usr/share/nginx/html:ro  # noqa: FED005\n"
+            ),
+        })
+        assert not by_rule(fdl.lint_project(target), "FED005")
+        assert not escape_lint.lint_project(target, composed=[lambda: fdl.lint_project(target)])
 
     def test_compose_with_undefined_yaml_alias_is_reported(self, tmp_path):
         target = project(tmp_path, {

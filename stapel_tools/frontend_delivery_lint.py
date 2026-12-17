@@ -983,7 +983,7 @@ def _check_root(model: _Model, root: StaticRoot) -> list[Finding]:
     def mount_finding(message: str, level: str = "error", rule: str = "FED001") -> Finding:
         if suppressed(compose.lines, rule, mount.line):
             return None  # type: ignore[return-value]
-        return Finding(str(root.conf), root.line, rule, message, level)
+        return Finding(str(compose.path), mount.line, rule, message, level)
 
     if mount.has_variable:
         finding = mount_finding(
@@ -1372,7 +1372,7 @@ def lint_project(target: Path, *, notes: Optional[list] = None) -> list[Finding]
         except (OSError, UnicodeDecodeError):
             conf_lines = []
         for finding in _check_root(model, root):
-            if suppressed(conf_lines, finding.rule, finding.line):
+            if suppressed(conf_lines, finding.rule, root.line):
                 continue
             findings.append(finding)
 
