@@ -83,8 +83,8 @@ STAPEL_LIBS = {
         # 0.105.0/0.105.1: CdnRefField / CdnRefListField own the CDN
         # claim (E003 staged as a warning, W001 for the beat reconcile,
         # cdn_claims_sync / cdn_claims_audit); no migration, no new key.
-        "pin": "0.105.1",
-        "ahead_of_pypi": False,  # PyPI 0.105.1 @ 2026-12-16 (pypi.org JSON)
+        "pin": "0.106.0",
+        "ahead_of_pypi": False,  # PyPI 0.106.0 @ 2026-12-17 (pypi.org JSON)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -130,8 +130,8 @@ STAPEL_LIBS = {
         # 0.28.0: the recipient and desk frozen on the payment (migration
         # 0012, expand-only, database defaults); payment calls refuse to run
         # inside a caller's transaction.
-        "pin": "0.28.0",
-        "ahead_of_pypi": False,  # PyPI 0.28.0 @ 2026-12-12 (pypi.org JSON)
+        "pin": "0.29.0",
+        "ahead_of_pypi": False,  # PyPI 0.29.0 @ 2026-12-17 (pypi.org JSON)
     },
     "cdn": {
         "repo": "https://github.com/usestapel/stapel-cdn.git",
@@ -144,8 +144,8 @@ STAPEL_LIBS = {
         # under its original name; .3gp/.m4v accepted; no migration.
         # 0.33.0: stapel_cdn.testing (sweep survival) and the dry-run
         # sweep probe; no migration, no new setting.
-        "pin": "0.33.0",
-        "ahead_of_pypi": False,  # PyPI 0.33.0 @ 2026-12-16 (pypi.org JSON)
+        "pin": "0.35.0",
+        "ahead_of_pypi": False,  # PyPI 0.35.0 @ 2026-12-17 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -345,8 +345,8 @@ STAPEL_LIBS = {
         "default": False,
         # 0.2.4: an accepted socket closes 4401 when its token expires (needs
         # the `exp` stapel-core 0.100.0 stamps); stapel-chat 0.15.2 floors it.
-        "pin": "0.2.4",
-        "ahead_of_pypi": False,  # PyPI 0.2.4 @ 2026-12-09 (pip index versions)
+        "pin": "0.3.0",
+        "ahead_of_pypi": False,  # PyPI 0.3.0 @ 2026-12-17 (pypi.org JSON)
         "http": False,
         "url_prefix": None,
         "extras": ["channels", "redis"],
@@ -1176,7 +1176,7 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.34.0 (2026-12-09): `npm view @stapel/core version` -> 0.34.0, the minor
     # where every pair's client refreshes the session on 401 (the auth seam);
     # `@stapel/auth-react` 0.30.0 and later peer `>=0.34.0`.
-    "@stapel/core": "0.34.0",
+    "@stapel/core": "0.35.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has

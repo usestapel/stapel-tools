@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Delivery lint reports mount findings at the Compose declaration. A reviewed
+  FED005 suppression there no longer triggers a false ESC002 warning.
+- Generated projects now use the published minor versions of core, billing,
+  CDN and realtime on PyPI, and the current auth, billing, CDN and chat React
+  packages, core and ESLint plugin on npm.
+
 ## [0.92.0] — 2026-12-16
 
 Minor: `stapel-verify` composes `stapel-cdn-lint`, whose CDN001-CDN004 are
