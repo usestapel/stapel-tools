@@ -682,6 +682,31 @@ def _update_prometheus(root: Path, slug: str, dir_name: str):
     print("  updated prometheus.yml")
 
 
+_QUEUE_KEYS_RE = re.compile(r'^(\s*REDIS_EXPORTER_CHECK_SINGLE_KEYS:\s*")([^"]*)(")', re.MULTILINE)
+
+
+def _update_monitoring_queue_keys(root: Path, slug: str):
+    """Add this service's default Celery queue (CELERY_TASK_DEFAULT_QUEUE =
+    the slug, a Redis list in the broker database) to redis-exporter's key
+    checks, so its depth is on the Service dashboard and behind the Task
+    Queue Growing alert. An overlay from before 0.93 has no such line: left
+    alone (the upgrade note in CHANGELOG says what to copy)."""
+    path = root / "docker-compose.monitoring.yml"
+    if not path.exists():
+        return
+    text = path.read_text()
+    m = _QUEUE_KEYS_RE.search(text)
+    if not m:
+        return
+    keys = [k for k in m.group(2).split(",") if k]
+    entry = f"db0={slug}"
+    if entry in keys:
+        return
+    keys.append(entry)
+    path.write_text(text[:m.start(2)] + ",".join(keys) + text[m.end(2):])
+    print("  updated docker-compose.monitoring.yml (queue keys)")
+
+
 def _update_vscode(root: Path, slug: str, dir_name: str, title: str, debug_port: int):
     settings_path = root / ".vscode" / "settings.json"
     launch_path = root / ".vscode" / "launch.json"
@@ -763,6 +788,11 @@ def _add_celery_to_service_yml(root: Path, slug: str, dir_name: str):
     command: >
       sh -c "celery -A config worker --loglevel=info ${{CELERY_WORKER_OPTS:-}}"
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       POSTGRES_DB: "{db_name}"
     depends_on:
@@ -780,6 +810,11 @@ def _add_celery_to_service_yml(root: Path, slug: str, dir_name: str):
     command: >
       sh -c "celery -A config beat --loglevel=info"
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       POSTGRES_DB: "{db_name}"
     depends_on:
@@ -891,6 +926,7 @@ def scaffold_service(
     _update_compose_file(root, "docker-compose.local.yml", slug, dir_name, dev_mode=True)
     _update_nginx(root, slug, dir_name)
     _update_prometheus(root, slug, dir_name)
+    _update_monitoring_queue_keys(root, slug)
     _update_vscode(root, slug, dir_name, title, debug_port)
     _update_pyrightconfig(root, dir_name)
     _update_run_tests(root, slug)

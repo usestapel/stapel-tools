@@ -1854,30 +1854,58 @@ def _write_boot_contract(project_dir: Path):
     _ensure_boot_contract_files(project_dir)
 
 
-def _write_monitoring(project_dir: Path):
-    """Prometheus scrape config + Grafana provisioning (datasource and the
-    alert rules) + the opt-in monitoring compose overlay that reads them.
+def _write_monitoring(project_dir: Path, public_url: str = "", health_path: str = ""):
+    """The opt-in monitoring overlay and everything it reads: Prometheus scrape
+    config, Grafana provisioning (datasource, alert rules, dashboards, the
+    delivery entrypoint), the backup script whose metric the freshness rule
+    reads, the test-alert script, the env block, the Makefile targets and the
+    operator's page (docs/operations.md "Monitoring").
 
-    The rule set is deliberately four facts, not one — see
-    _monitoring_templates.py for the noDataState reasoning."""
+    The rule set's noDataState reasoning lives in _monitoring_templates.py."""
+    from importlib.resources import files
+
     from ._monitoring_templates import (
+        BACKUP_DB_SH,
         GRAFANA_ALERT_RULES_YAML,
+        GRAFANA_DASHBOARDS_PROVIDER_YAML,
         GRAFANA_DATASOURCE_YAML,
+        GRAFANA_ENTRYPOINT_SH,
         MONITORING_COMPOSE_YML,
-        PROMETHEUS_YML,
+        MONITORING_ENV_BLOCK,
+        MONITORING_MAKEFILE_BLOCK,
+        MONITORING_TEST_ALERT_SH,
+        render_operations_md,
+        render_prometheus_yml,
     )
 
     configs = project_dir / "service-configs"
-    _write(configs / "prometheus" / "prometheus.yml", PROMETHEUS_YML)
-    _write(
-        configs / "grafana" / "provisioning" / "datasources" / "prometheus.yaml",
-        GRAFANA_DATASOURCE_YAML,
-    )
-    _write(
-        configs / "grafana" / "provisioning" / "alerting" / "rules.yaml",
-        GRAFANA_ALERT_RULES_YAML,
-    )
+    _write(configs / "prometheus" / "prometheus.yml", render_prometheus_yml(public_url))
+    grafana = configs / "grafana"
+    _write(grafana / "provisioning" / "datasources" / "prometheus.yaml", GRAFANA_DATASOURCE_YAML)
+    _write(grafana / "provisioning" / "alerting" / "rules.yaml", GRAFANA_ALERT_RULES_YAML)
+    _write(grafana / "provisioning" / "dashboards" / "stapel.yaml", GRAFANA_DASHBOARDS_PROVIDER_YAML)
+    _write(grafana / "grafana-entrypoint.sh", GRAFANA_ENTRYPOINT_SH)
+    (grafana / "grafana-entrypoint.sh").chmod(0o755)
+    boards = files("stapel_tools") / "data" / "monitoring" / "dashboards"
+    for board in sorted(boards.iterdir(), key=lambda b: b.name):
+        if board.name.endswith(".json"):
+            _write(grafana / "dashboards" / board.name, board.read_text(encoding="utf-8"))
     _write(project_dir / "docker-compose.monitoring.yml", MONITORING_COMPOSE_YML)
+    for rel, text in (("scripts/monitoring-test-alert.sh", MONITORING_TEST_ALERT_SH),
+                      ("deploy/backup-db.sh", BACKUP_DB_SH)):
+        _write(project_dir / rel, text)
+        (project_dir / rel).chmod(0o755)
+    env_example = project_dir / ".env.example"
+    if env_example.exists() and "GRAFANA_ADMIN_PASSWORD=" not in env_example.read_text():
+        env_example.write_text(env_example.read_text().rstrip("\n") + "\n" + MONITORING_ENV_BLOCK)
+    makefile = project_dir / "Makefile"
+    if makefile.exists() and "monitoring-up:" not in makefile.read_text():
+        makefile.write_text(makefile.read_text().rstrip("\n") + "\n" + MONITORING_MAKEFILE_BLOCK)
+    has_make = makefile.exists()
+    ops = project_dir / "docs" / "operations.md"
+    if not ops.exists():
+        _write(ops, render_operations_md(public_url=public_url, has_make=has_make,
+                                         health_path=health_path))
 
 
 def _append_prod_nginx_locations(project_dir: Path, upstream_service: str, prefixes: list[str]):
@@ -2373,7 +2401,7 @@ def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broke
     # and _update_prometheus appends this service's scrape job to the file
     # written here.
     _write_boot_contract(project_dir)
-    _write_monitoring(project_dir)
+    _write_monitoring(project_dir, ctx.get("url", ""), f"/{slug}/api/health/")
     # Local-nginx canon (§57): a SEPARATE directory from service-configs/nginx/
     # (prod) — docker-compose.local.yml's `nginx` service override points its
     # conf.d AND templates mounts here instead. Contains only a *.template
@@ -2836,7 +2864,7 @@ def _create_microservices(project_dir: Path, ctx: dict, broker: str, task_broker
     _write(project_dir / "services.conf", "")
     _write_shared_infra(project_dir, frontends)
     _write_boot_contract(project_dir)
-    _write_monitoring(project_dir)
+    _write_monitoring(project_dir, ctx.get("url", ""))
     _write_deploy_scripts(project_dir)
     _write_agents_and_checks(project_dir, ctx["slug"], has_frontend=False,
                              has_boot_contract=True)
@@ -3212,6 +3240,12 @@ def _write_env_from_ctx(project_dir: Path, ctx: dict):
         text = text.replace(
             "POSTGRES_PASSWORD=change_me",
             f"POSTGRES_PASSWORD={_random_secret(24)}",
+        )
+        # The monitoring overlay refuses to start without it; .env.example
+        # keeps it empty so a copied example fails loudly, not with a default.
+        text = text.replace(
+            "\nGRAFANA_ADMIN_PASSWORD=\n",
+            f"\nGRAFANA_ADMIN_PASSWORD={_random_secret(24)}\n",
         )
         env.write_text(text)
         print("  created .env from .env.example with generated secrets")
@@ -3809,7 +3843,7 @@ def create_project(
         print("  cd", project_dir)
         print("  docker compose -f docker-compose.local.yml --env-file .env.local up -d   # this machine")
         print("  # a stand: .env was created with generated secrets (SECRET_KEY, "
-              "JWT_SECRET_KEY, POSTGRES_PASSWORD) — review, then:")
+              "JWT_SECRET_KEY, POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD) — review, then:")
         print("  deploy/deploy.sh .env")
 
 

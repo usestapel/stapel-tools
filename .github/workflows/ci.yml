@@ -237,6 +237,25 @@ jobs:
               print("OK", name)
           PY
 
+  # The generated monitoring overlay against the real images: promtool over the
+  # scrape config, and a Grafana that boots the generated provisioning (alert
+  # rules, the delivery entrypoint, the three dashboards). Independent of the
+  # registry-pin gate in `test`, so a red pin gate does not hide this signal.
+  monitoring-overlay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[test]" --quiet
+      - name: Overlay checks with containers
+        env:
+          STAPEL_DOCKER_TESTS: "1"
+        run: pytest -v -rs -p no:cacheprovider tests/test_scaffold_monitoring.py
+
   # ─── Every composite, generated and gated as a real project ──────────────
   # One matrix leg per composite (shop, classified, booking, social), each
   # generated as a minimal and a monolith project (the scaffold Studio calls).

@@ -379,14 +379,30 @@ class TestAlertRules:
         assert behind != blind
         assert "behind" not in blind
 
+    # Rules whose series is absent BY DESIGN when nothing is wrong. Each one
+    # carries its argument next to it in the rules file, and each has a
+    # sibling that does see the blindness (see _monitoring_templates).
+    ARGUED_OK = {
+        "stapel-schema-behind", "stapel-queue-backlog", "stapel-5xx-ratio",
+        "stapel-latency-p95", "stapel-cert-expiry",
+    }
+
     def test_no_data_defaults_to_nodata(self, rules):
         """A dead exporter must not turn the board green, and must not fire a
         rule's own summary for something it never measured."""
         for uid, rule in rules.items():
-            if uid == "stapel-schema-behind":
+            if uid in self.ARGUED_OK:
+                assert rule["noDataState"] == "OK", uid
                 continue
             assert rule["noDataState"] == "NoData", uid
             assert rule["execErrState"] == "Error", uid
+
+    def test_every_ok_is_argued_in_the_file(self, generated):
+        text = (generated / "service-configs" / "grafana" / "provisioning"
+                / "alerting" / "rules.yaml").read_text()
+        for uid in self.ARGUED_OK - {"stapel-schema-behind"}:
+            head = text[:text.index(f"- uid: {uid}")]
+            assert "noDataState OK, argued" in head[-600:], uid
 
     def test_the_one_ok_is_the_one_whose_absence_is_designed(self, rules):
         # stapel_schema_at_head is deliberately NOT emitted when the state
