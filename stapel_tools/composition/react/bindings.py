@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.32.0",
+        version="0.33.0",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",
@@ -155,7 +155,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # wallet is an account screen, never a tab of its own.
     "billing": ReactBinding(
         package="@stapel/billing-react",
-        version="0.14.0",
+        version="0.15.0",
         provider="BillingProvider",
         create_runtime="createBillingRuntime",
         register_i18n="registerBillingI18n",
@@ -194,7 +194,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.10.0",
+        version="0.11.0",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
@@ -207,7 +207,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # FRONTEND_IMAGE_VERSION 0.5.0 meets.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.26.1",
+        version="0.27.0",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",

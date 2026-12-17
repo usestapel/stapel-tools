@@ -83,8 +83,8 @@ STAPEL_LIBS = {
         # 0.105.0/0.105.1: CdnRefField / CdnRefListField own the CDN
         # claim (E003 staged as a warning, W001 for the beat reconcile,
         # cdn_claims_sync / cdn_claims_audit); no migration, no new key.
-        "pin": "0.105.1",
-        "ahead_of_pypi": False,  # PyPI 0.105.1 @ 2026-12-16 (pypi.org JSON)
+        "pin": "0.106.0",
+        "ahead_of_pypi": False,  # PyPI 0.106.0 @ 2026-12-17 (pip index versions)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -113,8 +113,8 @@ STAPEL_LIBS = {
         # authorization server behind AUTH_OAUTH_SERVER (off; the scaffold does
         # not turn it on), one additive migration (0031). 0.57.0: lockout
         # tiers from LOCKOUT_THRESHOLDS / LOCKOUT_WINDOW (defaults unchanged).
-        "pin": "0.57.0",
-        "ahead_of_pypi": False,  # PyPI 0.57.0 @ 2026-12-12 (pypi.org JSON)
+        "pin": "0.57.1",
+        "ahead_of_pypi": False,  # PyPI 0.57.1 @ 2026-12-17 (pip index versions)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -130,8 +130,8 @@ STAPEL_LIBS = {
         # 0.28.0: the recipient and desk frozen on the payment (migration
         # 0012, expand-only, database defaults); payment calls refuse to run
         # inside a caller's transaction.
-        "pin": "0.28.0",
-        "ahead_of_pypi": False,  # PyPI 0.28.0 @ 2026-12-12 (pypi.org JSON)
+        "pin": "0.29.0",
+        "ahead_of_pypi": False,  # PyPI 0.29.0 @ 2026-12-17 (pip index versions)
     },
     "cdn": {
         "repo": "https://github.com/usestapel/stapel-cdn.git",
@@ -144,8 +144,8 @@ STAPEL_LIBS = {
         # under its original name; .3gp/.m4v accepted; no migration.
         # 0.33.0: stapel_cdn.testing (sweep survival) and the dry-run
         # sweep probe; no migration, no new setting.
-        "pin": "0.33.0",
-        "ahead_of_pypi": False,  # PyPI 0.33.0 @ 2026-12-16 (pypi.org JSON)
+        "pin": "0.35.0",
+        "ahead_of_pypi": False,  # PyPI 0.35.0 @ 2026-12-17 (pip index versions)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -160,8 +160,8 @@ STAPEL_LIBS = {
         # push pane the scaffold mounts), inbox and preferences default off.
         # 0.34.1: migration 0016 gives notificationlog.reason a database
         # default.
-        "pin": "0.34.1",
-        "ahead_of_pypi": False,  # PyPI 0.34.1 @ 2026-12-12 (pypi.org JSON)
+        "pin": "0.34.3",
+        "ahead_of_pypi": False,  # PyPI 0.34.3 @ 2026-12-17 (pip index versions)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -259,8 +259,8 @@ STAPEL_LIBS = {
         # `stapel-vocabularies` implements — that module floors itself at
         # `stapel-attributes>=0.5`, so the old 0.3.3 pin and a vocabularies
         # selection could not resolve together at pip time.
-        "pin": "0.9.5",
-        "ahead_of_pypi": False,  # PyPI 0.9.5 @ 2026-10-22
+        "pin": "0.9.6",
+        "ahead_of_pypi": False,  # PyPI 0.9.6 @ 2026-12-17 (pip index versions)
         # No models/migrations/views/urls/comm surface of its own (its own
         # __init__.py: "This is an L1 library"). Not a Django app: absent from
         # INSTALLED_APPS, mounted nowhere — a pure pip dependency for
@@ -345,8 +345,8 @@ STAPEL_LIBS = {
         "default": False,
         # 0.2.4: an accepted socket closes 4401 when its token expires (needs
         # the `exp` stapel-core 0.100.0 stamps); stapel-chat 0.15.2 floors it.
-        "pin": "0.2.4",
-        "ahead_of_pypi": False,  # PyPI 0.2.4 @ 2026-12-09 (pip index versions)
+        "pin": "0.3.0",
+        "ahead_of_pypi": False,  # PyPI 0.3.0 @ 2026-12-17 (pip index versions)
         "http": False,
         "url_prefix": None,
         "extras": ["channels", "redis"],
@@ -471,8 +471,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Mail trap (dev/test outbound email capture)",
         "default": False,
-        "pin": "0.2.1",
-        "ahead_of_pypi": False,  # PyPI 0.2.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.2.2",
+        "ahead_of_pypi": False,  # PyPI 0.2.2 @ 2026-12-17 (pip index versions)
         "http": True,
         "url_prefix": "mailtrap/",
         "requires": [],
@@ -541,8 +541,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Video calls (rooms, lobby, LiveKit-backed by default)",
         "default": False,
-        "pin": "0.14.1",
-        "ahead_of_pypi": False,  # PyPI 0.14.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.14.2",
+        "ahead_of_pypi": False,  # PyPI 0.14.2 @ 2026-12-17 (pip index versions)
         "http": True,
         "url_prefix": "video/",
         # The lobby socket speaks the realtime v1 envelope (hard dependency).
@@ -559,8 +559,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Search index, facets, geo radius and ranking",
         "default": False,
-        "pin": "0.18.4",
-        "ahead_of_pypi": False,  # PyPI 0.18.4 @ 2026-11-20 (pip index versions)
+        "pin": "0.18.5",
+        "ahead_of_pypi": False,  # PyPI 0.18.5 @ 2026-12-17 (pip index versions)
         "http": True,
         "url_prefix": "search/",
         "requires": ["attributes"],
@@ -576,8 +576,8 @@ STAPEL_LIBS = {
         "default": False,
         # 0.10.0: evidence media is claimed (Report/Verdict cdn_claim);
         # no schema change.
-        "pin": "0.10.0",
-        "ahead_of_pypi": False,  # PyPI 0.10.0 @ 2026-12-16 (pypi.org JSON)
+        "pin": "0.10.1",
+        "ahead_of_pypi": False,  # PyPI 0.10.1 @ 2026-12-17 (pip index versions)
         "http": True,
         "url_prefix": "moderation/",
         "requires": [],
@@ -1176,7 +1176,8 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.34.0 (2026-12-09): `npm view @stapel/core version` -> 0.34.0, the minor
     # where every pair's client refreshes the session on 401 (the auth seam);
     # `@stapel/auth-react` 0.30.0 and later peer `>=0.34.0`.
-    "@stapel/core": "0.34.0",
+    # 0.35.0 (2026-12-17): `npm view @stapel/core version` -> 0.35.0.
+    "@stapel/core": "0.35.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has

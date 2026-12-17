@@ -203,7 +203,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/auth-react",
-          "version": "0.32.0",
+          "version": "0.33.0",
           "released": true,
           "entries": [
             "auth.login",
@@ -252,7 +252,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/billing-react",
-          "version": "0.14.0",
+          "version": "0.15.0",
           "released": true,
           "entries": [
             "account.billing"
@@ -349,7 +349,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/cdn-react",
-          "version": "0.10.0",
+          "version": "0.11.0",
           "released": true,
           "entries": [],
           "embeds": []
@@ -375,7 +375,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/chat-react",
-          "version": "0.26.1",
+          "version": "0.27.0",
           "released": true,
           "entries": [
             "chat.conversations"
