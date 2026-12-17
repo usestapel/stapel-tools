@@ -88,6 +88,14 @@ server {
         alias /media/;
     }
 
+    # Prometheus scrapes each service's /api/metrics/ on the compose network
+    # (docker-compose.monitoring.yml). From outside it is route names, request
+    # counts and the schema state: not public. A regex location wins over the
+    # per-service /<slug> prefix blocks appended below.
+    location ~ ^(/[^/]+)?/api/metrics/?$ {
+        return 404;
+    }
+
     # stapel-new-service appends one location block per backend service
     # above this line (each under its own reserved /<slug>/ prefix).
 
@@ -340,6 +348,11 @@ NATS_SERVICE_BLOCK = """\
   nats:
     image: nats:2.10-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     # LAUNCH VIA CONFIG FILE, NOT FLAGS. nats-server's `max_payload` exists
     # ONLY as a config setting: there is no `--max_payload` flag, and the
     # server responds with "flag provided but not defined", prints usage,
@@ -358,6 +371,11 @@ KAFKA_SERVICE_BLOCK = """\
   kafka:
     image: apache/kafka:3.9.0
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -602,6 +620,11 @@ _FRONTEND_SERVICE_BUILD = """\
     build:
       context: {context}
     restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       FRONTEND_KEEP_PREVIOUS: "${{FRONTEND_KEEP_PREVIOUS:-2}}"
     volumes:
@@ -621,6 +644,11 @@ _FRONTEND_SERVICE_IMAGE = """\
     # edit there disappears silently. Bumping the frontend is a commit here.
     image: "${{{prefix}_IMAGE}}:${{{prefix}_TAG}}"
     restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       FRONTEND_KEEP_PREVIOUS: "${{FRONTEND_KEEP_PREVIOUS:-2}}"
     volumes:
@@ -712,6 +740,11 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-stapel}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
@@ -735,12 +768,22 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - redis-data:/data
 
 {{BROKER_SERVICES}}  nginx:
     image: nginx:alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     ports:
       - "${HTTP_PORT:-80}:80"
     volumes:
@@ -824,6 +867,11 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-stapel}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-stapel}"
@@ -847,6 +895,11 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - redis-data-local:/data
 
@@ -863,6 +916,11 @@ services:
       - ./frontend:/app
       - frontend-node-modules:/app/node_modules
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   # Local nginx: mounts service-configs/nginx-local at /etc/nginx/templates
   # ONLY (never conf.d — that stays writable inside the container so the
@@ -875,6 +933,11 @@ services:
   nginx:
     image: nginx:alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     ports:
       - "${HTTP_PORT:-8080}:80"
     volumes:
@@ -997,7 +1060,10 @@ GOOGLE_OAUTH2_SECRET=
 OAUTH_CALLBACK_BASE_URL={url}
 
 # ─── Run command ────────────────────────────────────────────────────────────
-RUN_CMD=gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2
+# The -c module holds the gunicorn hooks multiprocess metrics need (wipe the
+# metrics directory before forking, retire a dead worker's files) - see
+# PROMETHEUS_MULTIPROC_DIR in the service's compose file.
+RUN_CMD=gunicorn config.wsgi:application -c python:stapel_core.observability.gunicorn --bind 0.0.0.0:8000 --workers 2
 """
 
 # Appended to .env.example (never .env.local) when stapel-billing is among
@@ -1211,6 +1277,11 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-stapel}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
@@ -1234,12 +1305,22 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     volumes:
       - redis-data:/data
 
 {{BROKER_SERVICES}}  nginx:
     image: nginx:alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     ports:
       - "${HTTP_PORT:-80}:80"
     volumes:
@@ -1395,7 +1476,10 @@ EMAIL_HOST_USER=
 EMAIL_HOST_PASSWORD=
 
 # ─── Run command ────────────────────────────────────────────────────────────
-RUN_CMD=gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2
+# The -c module holds the gunicorn hooks multiprocess metrics need (wipe the
+# metrics directory before forking, retire a dead worker's files) - see
+# PROMETHEUS_MULTIPROC_DIR in the service's compose file.
+RUN_CMD=gunicorn config.wsgi:application -c python:stapel_core.observability.gunicorn --bind 0.0.0.0:8000 --workers 2
 """
 
 

@@ -2,6 +2,124 @@
 
 ## [Unreleased]
 
+Minor: the generated monitoring overlay becomes a usable minimum for a
+one-VPS pilot, and generated services emit the metrics it reads. New files in
+generated projects, new env names, a new nginx location, new requirements
+lines and a changed `RUN_CMD`; nothing an existing project has is removed.
+
+### Changed — scaffold monitoring: safe, delivered, about the box
+
+* **Safe by default.** Grafana and Prometheus publish on `127.0.0.1` only
+  (docker-published ports bypass ufw, so the bind is the guard); the exporters
+  publish nothing. Access is an ssh tunnel, documented in the overlay and in
+  `docs/operations.md`. Chosen over an nginx path with basic auth because it
+  needs no change to the project's nginx, no new secret and leaves no public
+  surface at all. `GRAFANA_ADMIN_PASSWORD` stays required (`:?`), now generated
+  into `.env` with the other secrets and left empty in `.env.example`;
+  anonymous access and sign-up off. Every image is pinned by exact tag
+  (`_monitoring_templates.IMAGES`: prometheus v3.17.0, grafana 13.3.3,
+  cadvisor v0.52.1 (unchanged), node-exporter v1.13.1, postgres-exporter v0.21.1,
+  redis_exporter v1.100.0, blackbox-exporter v0.30.0). Every monitoring
+  container has `mem_limit`/`cpus` (ceilings sum to 1.5 GB for a 4 GB host;
+  measured after five minutes on a fresh project: ~0.37 GB, Grafana 240 MB,
+  Prometheus 60 MB, each exporter 10-18 MB).
+* **Metrics that matter on one VPS.** node-exporter (disk, inodes, memory,
+  CPU, load; textfile collector), postgres-exporter and redis-exporter on the
+  project's existing `POSTGRES_USER`/`POSTGRES_PASSWORD`/`REDIS_URL`, Celery
+  queue depth through redis-exporter's `REDIS_EXPORTER_CHECK_SINGLE_KEYS`
+  (each service's default queue; `stapel-new-service` adds `db0=<slug>`,
+  `stapel-remove-service` takes it out), blackbox probe of the public URL
+  (certificate expiry). cAdvisor runs with a trimmed label and metric set. No
+  nginx stub_status exporter: the scaffolded nginx would need a second server
+  block, and request counts already come from the services.
+* **Services emit request metrics.** Generated settings put
+  `TraceContextMiddleware` first in `MIDDLEWARE` (stapel-core's
+  `stapel_http_requests_total` / `stapel_http_request_duration_seconds`);
+  `requirements.txt` gains `prometheus-client` (and `sentry-sdk`, below); the
+  service compose file sets `PROMETHEUS_MULTIPROC_DIR` on a tmpfs and
+  `RUN_CMD` loads `-c python:stapel_core.observability.gunicorn`, so a scrape
+  reports all gunicorn workers, not one. `prod.py` exempts `api/metrics/`
+  from `SECURE_SSL_REDIRECT` (before this, the overlay's service scrape was
+  redirected to https and never succeeded in the prod tier), and the prod
+  nginx refuses `/<prefix>/api/metrics/` from outside (404).
+* **Alert rules** (Grafana-managed, as before): Disk Filling Up (85 %, 10m),
+  Disk Almost Full (95 %, 5m), Inodes Running Out (90 %), Memory Low (<10 %
+  available, 10m), Data Store Down, Database Connections Near Max (80 %),
+  Task Queue Growing (>50 and growing for 10m), Server Errors (5xx >5 % with
+  10+ requests, 5m), Slow Responses (p95 >1 s, 10m), Backup Stale (>26 h),
+  Certificate Expiring (<14 days), Public URL Failing, plus the five existing
+  rules. `noDataState: OK` only where absence is designed, argued next to each
+  rule and held by a test.
+* **Delivery.** `service-configs/grafana/grafana-entrypoint.sh` renders a
+  contact point and notification policy from `MONITORING_TELEGRAM_BOT_TOKEN` +
+  `MONITORING_TELEGRAM_CHAT_ID` and/or `MONITORING_WEBHOOK_URL` at every start.
+  Neither set: Grafana starts, logs `ALERTS ARE NOT DELIVERED`, and the
+  always-firing rule "Alert Delivery Not Configured" is provisioned. Half a
+  Telegram pair refuses to start. `make monitoring-test-alert`
+  (`scripts/monitoring-test-alert.sh`) posts a synthetic alert into Grafana's
+  Alertmanager, through the real policy.
+* **Backups and logs.** New `deploy/backup-db.sh` (none existed): `pg_dump
+  -Fc` of every database, `BACKUP_KEEP_DAYS` retention, and
+  `stapel_backup_last_success_timestamp_seconds` /
+  `stapel_backup_last_size_bytes` written atomically into
+  `NODE_EXPORTER_TEXTFILE_DIR`; no remote uploader (off-host copy is the
+  operator's step, documented). Every service in every generated compose file
+  (base, prod, local, overlay, `svc-*.yml`, Celery blocks) now carries
+  json-file rotation `10m x 5`.
+* **Dashboards as code.** Host, Containers, Service
+  (`stapel_tools/data/monitoring/dashboards/*.json` →
+  `service-configs/grafana/dashboards/`), provisioned read-only. A test holds
+  every dashboard and rule expression to the metrics the stack scrapes
+  (`_monitoring_templates.SCRAPED_METRICS`).
+* **Error tracking.** `SENTRY_DSN` (core's name, read by
+  `stapel_core.observability.W003`): set, settings initialise `sentry_sdk` and
+  point `STAPEL_OBSERVABILITY["ERROR_REPORTER"]` at `SentryErrorReporter`;
+  empty, the no-op reporter, and production settings raise warning
+  `project.W001`. `sentry-sdk` is installed always (inert until the DSN is
+  set), so turning tracking on is an env change, not a rebuild.
+* **Operation.** New `docs/operations.md` (written only when absent) with a
+  "Monitoring" section: start/stop, tunnel, first login, test alert, every
+  alert with its first action, backups, logs, error tracking, the external
+  uptime probe (the box cannot report its own death; the health URL is
+  named), footprint. Monolith `Makefile`: `monitoring-up`, `monitoring-down`,
+  `monitoring-ps`, `monitoring-test-alert`. `deploy/deploy.sh` includes the
+  overlay when `MONITORING_ENABLED=true` - before, `up --remove-orphans`
+  removed the monitoring containers on every deploy.
+* **CI.** New job `monitoring-overlay`: the overlay tests with containers
+  (`promtool check config`, a Grafana booting the generated provisioning),
+  independent of the registry-pin gate.
+
+New env names: `MONITORING_ENABLED`, `GRAFANA_PORT` (existed as a default),
+`PROMETHEUS_PORT`, `MONITORING_TELEGRAM_BOT_TOKEN`,
+`MONITORING_TELEGRAM_CHAT_ID`, `MONITORING_WEBHOOK_URL`,
+`NODE_EXPORTER_TEXTFILE_DIR`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
+`BACKUP_DIR` / `BACKUP_KEEP_DAYS` (backup script, optional),
+`PROMETHEUS_MULTIPROC_DIR` (service compose file, not the env file).
+
+**Upgrading an existing project** (no sync command exists; copy from a project
+generated by this version with the same name and type, then review the diff):
+
+1. Replace: `docker-compose.monitoring.yml` (then set
+   `REDIS_EXPORTER_CHECK_SINGLE_KEYS` to `db0=<slug>` for each service),
+   `service-configs/grafana/provisioning/alerting/rules.yaml`.
+2. Add: `service-configs/grafana/grafana-entrypoint.sh`,
+   `service-configs/grafana/provisioning/dashboards/stapel.yaml`,
+   `service-configs/grafana/dashboards/{host,containers,service}.json`,
+   `scripts/monitoring-test-alert.sh`, `deploy/backup-db.sh` (or make an
+   existing backup script write the two `stapel_backup_*` lines), the
+   Makefile block, the env block (`.env.example` and the host env), the
+   "Monitoring" section of `docs/operations.md`.
+3. Merge into `service-configs/prometheus/prometheus.yml` the jobs `node`,
+   `postgres`, `redis`, `public-url` (keep the service jobs).
+4. Per service: the `MIDDLEWARE` / `SENTRY_DSN` / `STAPEL_OBSERVABILITY` block
+   of `config/settings/base.py`, the `api/metrics/` exemption and the
+   `project.W001` check of `prod.py`, the two requirements lines, the
+   `PROMETHEUS_MULTIPROC_DIR` + `tmpfs` lines of `svc-<x>.yml`, `RUN_CMD` in
+   the host env.
+5. `deploy/deploy.sh` (the `MONITORING_ENABLED` block), the metrics location
+   of `service-configs/nginx/nginx.conf`, the `logging:` block on every
+   compose service.
+
 ## [0.92.0] — 2026-12-16
 
 Minor: `stapel-verify` composes `stapel-cdn-lint`, whose CDN001-CDN004 are

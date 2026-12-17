@@ -39,7 +39,7 @@
  "mobile/stapel.composition.json": "4aa42bd4f0506268a8b39d92cffae71300b59e70b1cd3be52ded41ac1eb4ca2f",
  "mobile/stapel.environments.json": "eea78f4ea7d97ff5fb85557a0648c4073e1c1ed22155f197badd701c00fe99b3",
  "mobile/stapel.theme.json": "193d9e0e93526712d50590c1fcef148f3074e57809d6b545a148a5fccce1bf90",
- "service-configs/nginx/nginx.conf": "cf4503bcb5d4fcc588492094e56c56f4184700a9b6b53374ce45159a95bf6682",
+ "service-configs/nginx/nginx.conf": "f24a199f50994c87b24e3e96c12bc31caf166f31733c5311966d9990a11f8280",
  "service-configs/nginx/well-known/apple-app-site-association": "edb79008810f148e0940109f0f64c8340db6e9f0ff1f8e88e987b785a913485a",
  "service-configs/nginx/well-known/assetlinks.json": "4d635107bb4c06fb804e9f59aa42ed0bd99acbe293026d5f1cba3ff7b3516f20"
 }

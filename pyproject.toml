@@ -200,7 +200,7 @@ include = ["stapel_tools*"]
 # wheel has to carry it, not just the .py files.
 [tool.setuptools.package-data]
 "stapel_tools.catalog_fixtures" = ["schemas/*.json"]
-"stapel_tools" = ["data/*.mjs", "data/*.json", "data/route-plans/*.json"]
+"stapel_tools" = ["data/*.mjs", "data/*.json", "data/route-plans/*.json", "data/monitoring/dashboards/*.json"]
 # The KMP emitter's vendored stapel-kmp data (digest-pinned) and its templates.
 "stapel_tools.composition.kmp" = [
     "vendored/*.json", "vendored/nav-manifests/*.json", "vendored/gradle/*", "vendored/sample-ios/*",

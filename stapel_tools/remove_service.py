@@ -158,6 +158,21 @@ def _remove_from_prometheus(root: Path, dir_name: str):
         _write(path, new_text)
 
 
+def _remove_monitoring_queue_key(root: Path, slug: str):
+    path = root / "docker-compose.monitoring.yml"
+    if not path.exists():
+        return
+    text = path.read_text()
+    m = re.search(r'^(\s*REDIS_EXPORTER_CHECK_SINGLE_KEYS:\s*")([^"]*)(")', text, re.MULTILINE)
+    if not m:
+        return
+    keys = [k for k in m.group(2).split(",") if k and k != f"db0={slug}"]
+    new_text = text[:m.start(2)] + ",".join(keys) + text[m.end(2):]
+    if new_text != text:
+        _log("updated docker-compose.monitoring.yml (queue keys)")
+        _write(path, new_text)
+
+
 def _remove_from_vscode(root: Path, dir_name: str, title: str):
     service_path = f"${{workspaceFolder}}/{dir_name}"
 
@@ -267,6 +282,7 @@ def remove_service(
         _remove_from_compose_file(root, compose, dir_name)
     _remove_from_nginx(root, slug)
     _remove_from_prometheus(root, dir_name)
+    _remove_monitoring_queue_key(root, slug)
     _remove_from_vscode(root, dir_name, title)
     _remove_from_pyrightconfig(root, dir_name)
     _remove_from_run_tests(root, slug)

@@ -295,6 +295,16 @@ fi
 
 sh "$SCRIPT_DIR/preflight.sh" "$ENV_FILE"
 
+# The monitoring overlay shares this compose project, so `up --remove-orphans`
+# below would remove its containers on every deploy unless it is named here.
+# MONITORING_ENABLED=true in the env file keeps it up (docs/operations.md).
+COMPOSE_FILES="-f docker-compose.yml"
+monitoring=$(grep -E '^[[:space:]]*MONITORING_ENABLED=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d "\\"' ")
+if [ "$monitoring" = "true" ] && [ -f docker-compose.monitoring.yml ]; then
+    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.monitoring.yml"
+    echo "deploy: MONITORING_ENABLED=true - the monitoring overlay is part of this deploy"
+fi
+
 echo "deploy: building images (docker-compose.yml, env: $ENV_FILE)..."
 docker compose --env-file "$ENV_FILE" -f docker-compose.yml build
 
@@ -304,7 +314,8 @@ docker compose --env-file "$ENV_FILE" -f docker-compose.yml build
 sh "$SCRIPT_DIR/verify-stand-state.sh" --baseline "$ENV_FILE"
 
 echo "deploy: starting services..."
-docker compose --env-file "$ENV_FILE" -f docker-compose.yml up -d --remove-orphans
+# shellcheck disable=SC2086 # two -f flags, split on purpose
+docker compose --env-file "$ENV_FILE" $COMPOSE_FILES up -d --remove-orphans
 
 # Post-condition: is the deployment in the state it claims to be in? Nothing
 # above this line looks at the RESULT of `up` - they all ran before it.
@@ -312,7 +323,8 @@ sh "$SCRIPT_DIR/verify-stand-state.sh" "$ENV_FILE"
 sh "$SCRIPT_DIR/smoke-services.sh" "${SMOKE_HOST:-localhost}"
 
 echo "deploy: done. Status:"
-docker compose --env-file "$ENV_FILE" -f docker-compose.yml ps
+# shellcheck disable=SC2086
+docker compose --env-file "$ENV_FILE" $COMPOSE_FILES ps
 """
 
 VERIFY_STAND_STATE_SH = """\

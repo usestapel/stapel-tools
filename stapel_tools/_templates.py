@@ -334,7 +334,35 @@ INSTALLED_APPS = COMMON_INSTALLED_APPS + [{{STAPEL_APPS}}
     "apps.{{MODULE}}",
 ]{{STAPEL_MODULE_CONFIG}}
 
-MIDDLEWARE = COMMON_MIDDLEWARE
+# TraceContextMiddleware first: the outermost layer times the whole request
+# and sees the final status. It feeds stapel_http_requests_total and
+# stapel_http_request_duration_seconds (method/status/route) on
+# /api/metrics/ - what the monitoring overlay's Server Errors and Slow
+# Responses alerts and its Service dashboard read - and binds the trace id
+# every log line and comm envelope of the request carries.
+MIDDLEWARE = ["stapel_core.observability.middleware.TraceContextMiddleware", *COMMON_MIDDLEWARE]
+
+# ─── Error tracking: OFF unless SENTRY_DSN is set ───────────────────────────
+# Any Sentry-compatible DSN (Sentry, GlitchTip). Set, it initialises
+# sentry_sdk (requirements.txt) and points core's ERROR_REPORTER seam at it, so
+# report_error() and unhandled exceptions both arrive. Unset, nothing leaves
+# the process and production settings say so (project.W001).
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+STAPEL_OBSERVABILITY = {
+    "ERROR_REPORTER": (
+        "stapel_core.observability.errors.SentryErrorReporter" if SENTRY_DSN
+        else "stapel_core.observability.errors.NoopErrorReporter"
+    ),
+}
+if SENTRY_DSN:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.getenv("SENTRY_ENVIRONMENT", "production"),
+        send_default_pii=False,
+        traces_sample_rate=0.0,
+    )
 
 ROOT_URLCONF = "config.urls"
 TEMPLATES = get_common_templates(BASE_DIR)
@@ -617,10 +645,11 @@ JWT_COOKIE_SECURE = True
 # Blank means unset; moves to stapel_core.conf.env_bool with the core 0.96.0 pin.
 SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "").strip().lower() not in (  # noqa: CFG013
     "0", "false", "no", "off")
-# The container healthcheck (the service's compose file) asks over plain HTTP
-# from inside the container; redirecting it to https:// is a failed probe, not
-# hardening. Only the probe surface is exempt — it carries no credentials.
-SECURE_REDIRECT_EXEMPT = [r"^{{URL_PREFIX}}api/health/"]
+# The container healthcheck (the service's compose file) and Prometheus (the
+# monitoring overlay) ask over plain HTTP on the compose network; redirecting
+# them to https:// is a failed probe, not hardening. Only the probe surface is
+# exempt — it carries no credentials (nginx refuses /api/metrics/ publicly).
+SECURE_REDIRECT_EXEMPT = [r"^{{URL_PREFIX}}api/health/", r"^{{URL_PREFIX}}api/metrics/"]
 
 # HSTS ramp: start conservative — 1 day, no subdomains, no preload — and
 # raise SECURE_HSTS_SECONDS to 31536000 (1 year) once HTTPS has been verified
@@ -662,6 +691,25 @@ except ImportError:
 guard_secret("SECRET_KEY", SECRET_KEY)
 guard_secret("JWT_SECRET_KEY", JWT_SECRET_KEY)
 guard_db_password(DATABASES["default"].get("PASSWORD"))
+
+# ─── Error tracking, said out loud when it is off ──────────────────────────
+# A warning, not a refusal: a pilot may run without a tracker, but nobody
+# should find that out from a missing report. Silence it explicitly with
+# SILENCED_SYSTEM_CHECKS = ["project.W001"] if that is the decision.
+from django.core import checks as _checks  # noqa: E402
+
+
+@_checks.register(_checks.Tags.compatibility)
+def _error_tracking_configured(app_configs=None, **kwargs):
+    if SENTRY_DSN:
+        return []
+    return [_checks.Warning(
+        "SENTRY_DSN is not set: unhandled exceptions are reported nowhere but "
+        "the container log.",
+        hint="Set SENTRY_DSN (Sentry or GlitchTip) in the env file; "
+             "docs/operations.md, Monitoring -> Error tracking.",
+        id="project.W001",
+    )]
 """
 
 APP_PY = """\
@@ -939,6 +987,11 @@ services:
     env_file: "${STAPEL_ENV_FILE:?set STAPEL_ENV_FILE to the env file passed as --env-file}"
     image: ${IMAGE_TAG_{{SLUG_UPPER}}}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     build:
       context: .
       dockerfile: {{DIR}}/Dockerfile
@@ -952,6 +1005,16 @@ services:
       # the container too; here is where the container's answer is given.
       STATIC_ROOT: "/app/staticfiles/{{SLUG}}/"
       MEDIA_ROOT: "/app/media/{{SLUG}}/"
+      # One set of numbers on /api/metrics/ for all gunicorn workers: each
+      # worker is its own process, and without this a scrape reports
+      # whichever worker it reached (stapel_core.observability.multiprocess).
+      # In the ENVIRONMENT, not settings: prometheus_client reads it at
+      # import. The tmpfs makes a stale file from the previous run
+      # impossible; RUN_CMD's `-c python:stapel_core.observability.gunicorn`
+      # retires the files of a worker that exits.
+      PROMETHEUS_MULTIPROC_DIR: "/tmp/prometheus-multiproc"
+    tmpfs:
+      - /tmp/prometheus-multiproc
     volumes:
       - static-content:/app/staticfiles
       - media-content:/app/media
@@ -1005,6 +1068,13 @@ requests>=2.31
 psycopg[binary]>=3.1
 gunicorn>=21.2
 celery>=5.3
+# The observability seams core's settings point at (the floors of
+# stapel-core's [prometheus] and [sentry] extras): prometheus-client fills
+# /api/metrics/ with request counters and the latency histogram; sentry-sdk
+# stays inert unless SENTRY_DSN is set (settings/base.py), so turning error
+# tracking on is an env change, not a rebuild.
+prometheus-client>=0.19
+sentry-sdk>=1.40
 
 # Dev / test / controls (used by config.settings.dev, pytest, `make lint`)
 django-debug-toolbar>=4.2
