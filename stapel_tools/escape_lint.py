@@ -254,7 +254,8 @@ def collect_raw_findings(
     """Run every zero-arg linter callable with the shared grammar disabled,
     so a finding a ``# noqa`` would otherwise have hidden is visible, and
     return ``{(path, line): {rule, ...}}`` — what actually fires, ignoring
-    every noqa marker in the tree.
+    every noqa marker in the tree. A finding can name additional suppression
+    sites in ``also_at`` without duplicating the reported diagnostic.
 
     A callable may return a :class:`~stapel_tools.verify.LinterReport` (its
     ``findings`` are dicts) or a plain list of a linter's own violation
@@ -273,14 +274,17 @@ def collect_raw_findings(
             items = getattr(result, "findings", result)
             for item in items:
                 if isinstance(item, dict):
+                    also_at = item.get("also_at", ())
                     path, line, rule = item.get("path"), item.get("line"), item.get("rule")
                 else:
+                    also_at = getattr(item, "also_at", ())
                     path = getattr(item, "path", None)
                     line = getattr(item, "line", None)
                     rule = getattr(item, "rule", None)
                 if path is None or line is None or rule is None:
                     continue
-                raw.setdefault((str(path), int(line)), set()).add(rule)
+                for site, lineno in ((path, line), *also_at):
+                    raw.setdefault((str(site), int(lineno)), set()).add(rule)
     return raw
 
 

@@ -2,13 +2,6 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- Delivery lint reports mount findings at the Compose declaration. A reviewed
-  FED005 suppression there no longer triggers a false ESC002 warning.
-- Track the subsequent npm releases of `@stapel/core` 0.36.0 and
-  `@stapel/eslint-plugin` ^0.22.0 in generated projects.
-
 ### Changed — registry and frontend pins follow PyPI and npm (2026-12-17)
 
 PIN002 and the `--registry` stale-pin gate refused the previous rows, so main
@@ -28,6 +21,13 @@ reads bool settings strictly (`conf.E005`; a non-boolean string fails
 `manage.py check`), stapel-realtime 0.3 sends no journal frame on a resumable
 socket before the client's `hello`, stapel-cdn 0.35 downscales stored originals
 to 24 MP by default (`MAX_STORED_PIXELS`) and adds migration 0012.
+
+### Fixed — frontend delivery diagnostics
+
+- FED001, FED005 and FED006 findings tied to a volume mount now point to the Compose
+  declaration instead of the nginx config. Update path:line baselines for
+  these findings. Both the Compose mount and the nginx root or alias remain
+  valid suppression sites without a spurious ESC002 warning.
 
 ## [0.92.0] — 2026-12-16
 

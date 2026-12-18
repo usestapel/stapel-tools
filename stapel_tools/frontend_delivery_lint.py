@@ -932,6 +932,13 @@ class _Model:
         return self.composes[0]
 
 
+@dataclass
+class _MountFinding(Finding):
+    """Keep the nginx suppression site when verify serializes the Compose finding."""
+
+    also_at: tuple[tuple[str, int], ...] = ()
+
+
 def _check_root(model: _Model, root: StaticRoot) -> list[Finding]:
     """FED001 for one served path — the join nothing else looks at."""
     nginx_services = [s for s in model.services if is_nginx_service(s)]
@@ -983,7 +990,10 @@ def _check_root(model: _Model, root: StaticRoot) -> list[Finding]:
     def mount_finding(message: str, level: str = "error", rule: str = "FED001") -> Finding:
         if suppressed(compose.lines, rule, mount.line):
             return None  # type: ignore[return-value]
-        return Finding(str(compose.path), mount.line, rule, message, level)
+        return _MountFinding(
+            str(compose.path), mount.line, rule, message, level,
+            also_at=((str(root.conf), root.line),),
+        )
 
     if mount.has_variable:
         finding = mount_finding(
