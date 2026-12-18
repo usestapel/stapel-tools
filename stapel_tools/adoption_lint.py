@@ -86,7 +86,9 @@ Deliberate parsing limitations (what we do NOT try to catch)
 ------------------------------------------------------------
 * **Mounts** are recognized only from ``include("<pkg>.urls")`` *string*
   literals and from ``include([... inline list ...])`` (recursed with the
-  accumulated prefix). A module mounted through a *variable* or a
+  accumulated prefix). A starred call to a local helper in urlpatterns
+  contributes literal list/tuple returns from its conditional branches.
+  A module mounted through a *variable* or a
   computed/dynamic include is opaque to the AST and would false-positive
   ADO001 — the ``# stapel: headless`` marker is the escape hatch, or mount it
   with a literal string.
@@ -516,6 +518,33 @@ def _regex_to_route(regex: str) -> str:
     return r
 
 
+def _pattern_returns(body: list[ast.stmt]) -> Iterable[ast.expr]:
+    """Follow simple guards without walking nested scopes or running user code."""
+    for stmt in body:
+        if isinstance(stmt, ast.Return):
+            if isinstance(stmt.value, (ast.List, ast.Tuple)):
+                yield from stmt.value.elts
+            return
+        if isinstance(stmt, ast.If):
+            yield from _pattern_returns(stmt.body)
+            yield from _pattern_returns(stmt.orelse)
+        elif isinstance(stmt, ast.Raise):
+            return
+
+
+def _expand_patterns(
+    elements: list[ast.expr], helpers: dict[str, ast.FunctionDef]
+) -> Iterable[ast.expr]:
+    """Expand one level only. Recursive and imported calls stay opaque."""
+    for element in elements:
+        if isinstance(element, ast.Starred) and isinstance(element.value, ast.Call):
+            func = element.value.func
+            if isinstance(func, ast.Name) and func.id in helpers:
+                yield from _pattern_returns(helpers[func.id].body)
+                continue
+        yield element
+
+
 def parse_urlconf(path: Path) -> tuple[set[str], list[Route]]:
     mounts: set[str] = set()
     routes: list[Route] = []
@@ -523,6 +552,10 @@ def parse_urlconf(path: Path) -> tuple[set[str], list[Route]]:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     except (OSError, SyntaxError, UnicodeDecodeError):
         return mounts, routes
+    helpers = {
+        node.name: node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and not node.decorator_list
+    }
     for node in ast.walk(tree):
         target_names: set[str] = set()
         value: Optional[ast.expr] = None
@@ -535,7 +568,7 @@ def parse_urlconf(path: Path) -> tuple[set[str], list[Route]]:
         if "urlpatterns" not in target_names or value is None:
             continue
         if isinstance(value, (ast.List, ast.Tuple)):
-            _walk_patterns(list(value.elts), "", mounts, routes)
+            _walk_patterns(list(_expand_patterns(value.elts, helpers)), "", mounts, routes)
     return mounts, routes
 
 
