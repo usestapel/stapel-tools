@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Changed — registry and frontend pins follow PyPI and npm, again (2026-12-17)
+
+PIN002 and the `--registry` stale-pin gate refused the rows after the first
+bump of the day. PyPI (`pip index versions`): stapel-core 0.107.0 (the
+scaffold now renders `>=0.107.0,<0.108`). npm (`npm view`): `@stapel/core`
+0.36.1, `@stapel/eslint-plugin` ^0.22.0, `@stapel/image` 0.6.2.
+stapel-realtime stays at 0.3.0 (the newest on PyPI) and stapel-analytics has
+no registry row. Goldens move only in the frontend `package.json` hashes.
+
+Upgrade note for generated projects: stapel-core 0.107 ships the event-store
+migration `stapel_eventstore.0002_eventidclaim` and the checks
+`stapel_eventstore.W001`-`W003` (W003 warns when event-id claims older than
+twice the retention exist). A scaffolded monolith (auth, notifications,
+billing, chat, realtime) passes `manage.py check` with the same findings as on
+0.106.0 and migrates on sqlite through 0002; its beat schedule carries no
+event-store maintenance entry.
+
 ### Changed — registry and frontend pins follow PyPI and npm (2026-12-17)
 
 PIN002 and the `--registry` stale-pin gate refused the previous rows, so main
