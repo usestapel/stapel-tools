@@ -107,6 +107,35 @@ class TestNotMounted:
         findings = lint_project(proj)
         assert rules(findings) == []
 
+    def test_conditional_helper_mounts_only_when_expanded(self, tmp_path):
+        make_module(tmp_path, "widget")
+        proj = make_project(tmp_path, requirements=["stapel-widget"], installed_apps=["stapel_widget"])
+        urls = proj / "config" / "urls.py"
+        helper = (
+            "def routes(enabled):\n"
+            "    if not enabled:\n"
+            "        return []\n"
+            '    return [path("widget/", include("stapel_widget.urls"))]\n'
+        )
+        for expression in ("[]", "[*other.routes(flag)]", "[*unknown(flag)]"):
+            urls.write_text(helper + f"urlpatterns = {expression}\n")
+            assert rules(lint_project(proj)) == ["ADO001"]
+        urls.write_text(helper + "urlpatterns = [*routes(settings.ENABLED)]\n")
+        assert rules(lint_project(proj)) == []
+
+    def test_nested_or_unreachable_return_is_not_a_mount(self, tmp_path):
+        make_module(tmp_path, "widget")
+        proj = make_project(tmp_path, requirements=["stapel-widget"], installed_apps=["stapel_widget"])
+        (proj / "config" / "urls.py").write_text(
+            "def routes():\n"
+            "    def unused():\n"
+            '        return [path("widget/", include("stapel_widget.urls"))]\n'
+            "    return []\n"
+            '    return [path("widget/", include("stapel_widget.urls"))]\n'
+            "urlpatterns = [*routes()]\n"
+        )
+        assert rules(lint_project(proj)) == ["ADO001"]
+
     def test_mounted_via_fstring_route_passes(self, tmp_path):
         """Regression: stapel-tools' OWN generated config/urls.py mounts every
         stapel module at a COMPUTED prefix — ``path(f"{url_prefix}api/",

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed — conditional URL mounts
+
+Adoption lint recognizes literal URL patterns returned by local helpers
+expanded into `urlpatterns` with `*helper(flag)`. Unused functions and
+imported calls do not count as mounts. No project code is executed.
+
 ### Changed — registry and frontend pins follow PyPI and npm, again (2026-12-17)
 
 PIN002 and the `--registry` stale-pin gate refused the rows after the first
