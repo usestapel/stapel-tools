@@ -83,8 +83,11 @@ STAPEL_LIBS = {
         # 0.105.0/0.105.1: CdnRefField / CdnRefListField own the CDN
         # claim (E003 staged as a warning, W001 for the beat reconcile,
         # cdn_claims_sync / cdn_claims_audit); no migration, no new key.
-        "pin": "0.106.0",
-        "ahead_of_pypi": False,  # PyPI 0.106.0 @ 2026-12-17 (pip index versions)
+        # 0.107.0: event store migration stapel_eventstore.0002 and the
+        # stapel_eventstore.W001-W003 system checks (W003 warns on event-id
+        # claims older than twice the retention).
+        "pin": "0.107.0",
+        "ahead_of_pypi": False,  # PyPI 0.107.0 @ 2026-12-17 (pip index versions)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -1177,7 +1180,8 @@ FRONTEND_REACT_CORE_DEPS = {
     # where every pair's client refreshes the session on 401 (the auth seam);
     # `@stapel/auth-react` 0.30.0 and later peer `>=0.34.0`.
     # 0.35.0 (2026-12-17): `npm view @stapel/core version` -> 0.35.0.
-    "@stapel/core": "0.35.0",
+    # 0.36.1 (2026-12-17): `npm view @stapel/core version` -> 0.36.1.
+    "@stapel/core": "0.36.1",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has
@@ -1430,7 +1434,8 @@ FRONTEND_IMAGE_PACKAGE = "@stapel/image"
 # 0.5.0 (`npm view @stapel/image dist-tags`, 2026-12-12): chat-react 0.26.0
 # peers `">=0.5.0 <1.0.0"`. 0.6.1 (`npm view @stapel/image version`,
 # 2026-12-16): what npm serves; every pair's peer range admits it.
-FRONTEND_IMAGE_VERSION = "0.6.1"
+# 0.6.2 (`npm view @stapel/image version`, 2026-12-17).
+FRONTEND_IMAGE_VERSION = "0.6.2"
 
 
 # Broker per project type: minimal never gets one, microservices requires one
