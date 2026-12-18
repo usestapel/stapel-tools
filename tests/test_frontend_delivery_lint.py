@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from stapel_tools import escape_lint
 from stapel_tools import frontend_delivery_lint as fdl
 
 # ---------------------------------------------------------------------------
@@ -768,6 +769,54 @@ class TestUnreadableIsLoud:
         findings = by_rule(fdl.lint_project(target), "FED005")
         assert len(findings) == 1
         assert "variable" in findings[0].message
+        assert Path(findings[0].path) == target / "docker-compose.prod.yml"
+        assert findings[0].line == 5
+
+    def test_reviewed_mount_is_not_a_stale_escape(self, tmp_path):
+        target = project(tmp_path, {
+            "nginx/prod.conf": CANON_CONF,
+            "docker-compose.prod.yml": (
+                "services:\n"
+                "  nginx:\n"
+                "    image: nginx:alpine\n"
+                "    volumes:\n"
+                "      - ${FRONTEND_DIR}:/usr/share/nginx/html:ro  # noqa: FED005\n"
+            ),
+        })
+        assert not by_rule(fdl.lint_project(target), "FED005")
+        assert not escape_lint.lint_project(target, composed=[lambda: fdl.lint_project(target)])
+
+    @pytest.mark.parametrize("rule,source", [("FED005", "${FRONTEND_DIR}"), ("FED001", "empty_dist")])
+    @pytest.mark.parametrize("directive", ["root", "alias"])
+    def test_reviewed_nginx_anchor_is_not_a_stale_escape(self, tmp_path, rule, source, directive):
+        from stapel_tools import verify
+
+        conf = (
+            "server {\n"
+            "  location /app/ {\n"
+            f"    {directive} /usr/share/nginx/html/;  # noqa: {rule}\n"
+            "    try_files $uri $uri/ /app/index.html;\n"
+            "  }\n"
+            "}\n"
+        )
+        target = project(tmp_path, {
+            "nginx/prod.conf": conf,
+            "docker-compose.prod.yml": (
+                "services:\n"
+                "  nginx:\n"
+                "    image: nginx:alpine\n"
+                "    volumes:\n"
+                f"      - {source}:/usr/share/nginx/html:ro\n"
+            ),
+        })
+        assert not by_rule(fdl.lint_project(target), rule)
+        for run in (fdl.lint_project, verify.run_frontend_delivery_lint):
+            composed = [lambda run=run: run(target)]
+            raw = escape_lint.collect_raw_findings(composed)
+            assert rule in raw[(str(target / "docker-compose.prod.yml"), 5)]
+            assert not escape_lint.lint_project(target, composed=composed)
+            assert rule in raw[(str(target / "nginx/prod.conf"), 3)]
+            assert rule not in raw.get((str(target / "nginx/prod.conf"), 4), set())
 
     def test_compose_with_undefined_yaml_alias_is_reported(self, tmp_path):
         target = project(tmp_path, {

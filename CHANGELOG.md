@@ -39,6 +39,13 @@ reads bool settings strictly (`conf.E005`; a non-boolean string fails
 socket before the client's `hello`, stapel-cdn 0.35 downscales stored originals
 to 24 MP by default (`MAX_STORED_PIXELS`) and adds migration 0012.
 
+### Fixed — frontend delivery diagnostics
+
+- FED001, FED005 and FED006 findings tied to a volume mount now point to the Compose
+  declaration instead of the nginx config. Update path:line baselines for
+  these findings. Both the Compose mount and the nginx root or alias remain
+  valid suppression sites without a spurious ESC002 warning.
+
 ## [0.92.0] — 2026-12-16
 
 Minor: `stapel-verify` composes `stapel-cdn-lint`, whose CDN001-CDN004 are
