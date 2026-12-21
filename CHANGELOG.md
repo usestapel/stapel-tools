@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### Fixed — `stapel-config-manifest` no longer eats backticks from CONFIG.MD cells
+
+The cell parser stripped backticks from both ends of every cell and the
+renderer never put them back. A Purpose that opens with a code span
+(`` `STAPEL_COMM["ACTION_TRANSPORT"]` — where ... ``, `` `prod.py` — ... ``)
+was rewritten without its opening backtick, so `--check` demanded the damaged
+text. A Purpose that ends with a span lost its closing one; a Default written
+as a code span (`` `4096` ``) or as a placeholder (`—`), and a Key, Source or
+Required cell written as `` `env` `` or `true`, were rewritten in a different
+spelling. Purpose is now kept as written; a Key, Source, Required or Default
+cell is unwrapped only when it is exactly one code span, and its written form
+is rendered back for as long as it still means what the entry says.
+
+Upgrade: the damage dates from the first release that parsed CONFIG.MD
+(v0.10.0, `stapel_tools.config_manifest`); every project generated or
+regenerated since carries damaged rows. One regeneration with the fixed
+version (`stapel-config-manifest <project>`) restores every row that comes
+from a library's own CONFIG.MD (`## stapel-<lib>` sections), because those
+are re-read from the library, not from the damaged file. Rows under
+`## project` are preserved verbatim from the existing file, so the tool
+cannot restore them: put the missing backtick back by hand once, then
+regenerate (the output is then stable).
+
 ### Changed — registry and frontend pins follow PyPI and npm, again (2026-12-17)
 
 PIN002 and the `--registry` stale-pin gate refused the rows after the first

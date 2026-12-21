@@ -42,7 +42,7 @@ import argparse
 import importlib.util
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -100,6 +100,11 @@ class ConfigEntry:
     line: int = 0
     secret: bool = False
     namespace: Optional[str] = None
+    # The cell text as written (pipe-unescaped, whitespace-trimmed) for the
+    # columns whose parsed value drops decoration: a code-span wrapper on the
+    # key/source, `yes`/`true`, a `—` default. The renderer writes the cell
+    # back verbatim while it still parses to the entry's value.
+    cells: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def library_owned(self) -> bool:
@@ -141,8 +146,21 @@ def _heading_owner(heading: str) -> Optional[str]:
     return match.group(1) if match else None
 
 
+def _raw_cell(value: str) -> str:
+    return value.replace("\\|", "|").strip()
+
+
+def _unwrap_code(text: str) -> str:
+    """Drop a code-span wrapper only when the whole cell is ONE span. A cell
+    that merely starts or ends with a span (`` `a` — text``, ``text `a` ``)
+    keeps both of its backticks."""
+    if len(text) >= 2 and text[0] == "`" and text[-1] == "`" and "`" not in text[1:-1]:
+        return text[1:-1].strip()
+    return text
+
+
 def _cell(value: str) -> str:
-    return value.replace("\\|", "|").strip().strip("`").strip()
+    return _unwrap_code(_raw_cell(value))
 
 
 def _split_row(line: str) -> list[str]:
@@ -253,6 +271,10 @@ def parse_config_md(
                 f"{label}:{lineno}: config key {key!r} has source {source_val!r}; "
                 f"expected one of {', '.join(_SOURCES)}."
             )
+        cells = {
+            name: _raw_cell(_get(name))
+            for name in ("key", "source", "required", "default")
+        }
         secret_val = _parse_bool(_get("secret"))
         if source_val == SOURCE_SETTINGS and (secret_val or _looks_secret(key)):
             reason = "is marked `secret = true`" if secret_val else "looks like a secret/credential by name"
@@ -264,13 +286,14 @@ def parse_config_md(
         entries.append(ConfigEntry(
             key=key,
             source=source_val,
-            purpose=_cell(_get("purpose")),
+            purpose=_raw_cell(_get("purpose")),
             required=_parse_bool(_get("required")),
             default=_parse_default(_get("default")),
             owner=owner,
             line=lineno,
             secret=secret_val,
             namespace=namespace,
+            cells=cells,
         ))
     return entries
 
@@ -335,6 +358,23 @@ def collect_lib_entries(
     return entries, missing
 
 
+def _canonical_required(cell: str) -> str:
+    return "yes" if _parse_bool(cell) else "no"
+
+
+def _canonical_default(cell: str) -> str:
+    return _parse_default(cell) or ""
+
+
+def _written(entry: ConfigEntry, name: str, value: str, parse) -> str:
+    """The cell text for column ``name``: the text the entry was parsed from
+    while it still means ``value``, otherwise the canonical ``value``."""
+    raw = entry.cells.get(name)
+    if raw is not None and parse(raw) == value:
+        return raw.replace("|", "\\|")
+    return value.replace("|", "\\|")
+
+
 def render_config_md(entries: Iterable[ConfigEntry], *, title: str = "CONFIG.MD") -> str:
     """Render entries back to a CONFIG.MD, grouped by owner (declaration order
     preserved within and across owners)."""
@@ -367,10 +407,12 @@ def render_config_md(entries: Iterable[ConfigEntry], *, title: str = "CONFIG.MD"
         lines.append("| Key | Source | Purpose | Required | Default |")
         lines.append("|-----|--------|---------|----------|---------|")
         for e in rows:
-            req = "yes" if e.required else "no"
-            default = (e.default or "").replace("|", "\\|")
+            key = _written(e, "key", e.key, _cell)
+            source = _written(e, "source", e.source, lambda c: _cell(c).lower())
+            req = _written(e, "required", "yes" if e.required else "no", _canonical_required)
+            default = _written(e, "default", e.default or "", _canonical_default)
             purpose = (e.purpose or "").replace("|", "\\|")
-            lines.append(f"| {e.key} | {e.source} | {purpose} | {req} | {default} |")
+            lines.append(f"| {key} | {source} | {purpose} | {req} | {default} |")
         lines.append("")
 
     for owner in order:
