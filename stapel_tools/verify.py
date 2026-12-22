@@ -120,6 +120,11 @@ Linters composed (in this order)
   raw SQL write that bypasses the claiming field, CDN004 a claim without a
   resolvable sweep-survival proof, CDN005 (warning) a library claim on the
   derived identity. Silent in a tree with no Django models.)
+* ``stapel_tools.command_lint``    — CMD001/CMD002, warnings (one management
+  command name shipped by two apps: Django runs the one whose app is listed
+  first in ``INSTALLED_APPS`` and drops the other silently. CMD001 between two
+  ``stapel_*`` packages, CMD002 between a ``stapel_*`` package and a host
+  app.)
 * ``stapel_tools.surface_lint``    — SUR-codes (pre-merge gate against
   reinventing what the fleet already publishes: a permission class the project
   re-declares under a published name, a displaced symbol used where its
@@ -209,7 +214,7 @@ Usage
                   [--run-native] [--json]
 
 ``--workspace`` and ``--base-sha`` are forwarded to the sub-linters that
-accept them (adoption-lint and surface-lint; migration-lint and api-lint
+accept them (adoption-lint, command-lint and surface-lint; migration-lint and api-lint
 respectively — for api-lint the ref is the baseline whose committed
 ``docs/schema.json`` the current one is diffed against, defaulting to the
 newest reachable ``v<semver>`` tag when not given); the other linters
@@ -235,6 +240,7 @@ from . import (
     authz_lint,
     bounds_lint,
     cdn_lint,
+    command_lint,
     config_lint,
     doc_lint,
     env_address_lint,
@@ -379,6 +385,13 @@ def run_cdn_lint(project: Path) -> LinterReport:
     return LinterReport("stapel-cdn-lint", errors, warnings, _to_dicts(findings), notes)
 
 
+def run_command_lint(project: Path, search_roots: list[Path]) -> LinterReport:
+    notes: list[str] = []
+    findings = command_lint.lint_project(project, search_roots=search_roots, notes=notes)
+    errors, warnings = _count(findings)
+    return LinterReport("stapel-command-lint", errors, warnings, _to_dicts(findings), notes)
+
+
 def run_surface_lint(project: Path, search_roots: list[Path]) -> LinterReport:
     notes: list[str] = []
     findings = surface_lint.lint_project(
@@ -483,6 +496,7 @@ COMPOSED_LINTERS: tuple[str, ...] = (
     "stapel-surface-lint",
     "stapel-index-lint",
     "stapel-cdn-lint",
+    "stapel-command-lint",
     "stapel-nginx-cache-lint",
     "stapel-env-address-lint",
     "stapel-image-lint",
@@ -603,6 +617,7 @@ def verify_project(
         ("stapel-surface-lint", lambda: run_surface_lint(project, search_roots)),
         ("stapel-index-lint", lambda: run_index_lint(project)),
         ("stapel-cdn-lint", lambda: run_cdn_lint(project)),
+        ("stapel-command-lint", lambda: run_command_lint(project, search_roots)),
         ("stapel-nginx-cache-lint", lambda: run_nginx_cache_lint(project)),
         ("stapel-env-address-lint", lambda: run_env_address_lint(project)),
         ("stapel-image-lint", lambda: run_image_lint(project)),
