@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.92.4] — 2026-12-23
+
 ### Upgrade — `stapel-exposure-lint`
 
 - **What changes for hooks and workflows.** Every command line in use is still
