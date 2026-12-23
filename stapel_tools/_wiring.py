@@ -775,7 +775,7 @@ INSTANCE_WORKSPACE_BOOTSTRAP = '''
 # optional: the instance's own workspace (STAPEL_WORKSPACES["DEFAULT_WORKSPACE_ID"]),
 # owned by the bootstrap admin, who thereby owns the instance. Idempotent;
 # without DJANGO_SUPERUSER_USERNAME it does nothing.
-optional "instance-workspace" python manage.py provision_space --owner "${DJANGO_SUPERUSER_USERNAME:-}"
+optional "instance-workspace" python manage.py workspaces_provision_space --owner "${DJANGO_SUPERUSER_USERNAME:-}"
 '''
 
 

@@ -2,7 +2,11 @@
 PyPI release is named. Offline: the index answer is a fixture; the network
 run is ``make pins-check`` and the publish workflow."""
 import importlib.util
+import io
+import json
 from pathlib import Path
+
+import pytest
 
 _spec = importlib.util.spec_from_file_location(
     "check_pypi_pins", Path(__file__).resolve().parent.parent / "scripts" / "check_pypi_pins.py")
@@ -59,6 +63,7 @@ def test_registry_pins_render_their_ceiling(tmp_path):
 
 def _registry(monkeypatch, rows, index):
     monkeypatch.setattr(pins, "_released_versions", lambda name: index.get(name, []))
+    monkeypatch.setattr(pins, "_yank_reason", lambda name, version: None)
     from stapel_tools import create_project
 
     monkeypatch.setattr(create_project, "STAPEL_LIBS", rows)
@@ -106,3 +111,30 @@ def test_a_pin_outside_its_own_range_blocks_in_every_mode(monkeypatch, capsys):
         for mode in ([], ["--strict"], ["--publish"]):
             assert pins.main(mode) == 1, (bad, mode)
         assert "PIN003 listings" in capsys.readouterr().out
+
+
+def test_a_yanked_pin_is_named_with_its_reason_in_every_mode(monkeypatch, capsys):
+    _registry(monkeypatch, {"listings": {**_LISTINGS, "ahead_of_pypi": True}},
+              {"stapel-listings": ["0.28.1"]})
+    monkeypatch.setattr(pins, "_yank_reason", lambda name, version: "drops host settings")
+    for mode in ([], ["--strict"], ["--publish"]):
+        assert pins.main(mode) == 1
+        out = capsys.readouterr().out
+        assert "is YANKED on PyPI (drops host settings)" in out
+
+
+@pytest.mark.parametrize("info,expected", [
+    ({"yanked": True, "yanked_reason": "broken"}, "broken"),
+    ({"yanked": True, "yanked_reason": None}, ""),
+    ({"yanked": False, "yanked_reason": None}, None),
+])
+def test_yank_reason_reads_the_release_document(monkeypatch, info, expected):
+    seen = []
+
+    def fake(url, timeout):
+        seen.append(url)
+        return io.BytesIO(json.dumps({"info": info}).encode())
+
+    monkeypatch.setattr(pins.urllib.request, "urlopen", fake)
+    assert pins._yank_reason("stapel-x", "1.0.0") == expected
+    assert seen == ["https://pypi.org/pypi/stapel-x/1.0.0/json"]

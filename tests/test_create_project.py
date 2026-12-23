@@ -1442,3 +1442,17 @@ class TestGeneratedProjectsInheritTheDiskGuard:
         assert "system prune" not in makefile
         assert "volume prune" not in makefile
         assert "--volumes" not in makefile
+
+
+class TestGdprNeedsAuth:
+    @pytest.mark.parametrize("project_type", ["monolith", "minimal"])
+    def test_gdpr_without_auth_is_refused_before_anything_is_written(
+            self, tmp_path, capsys, project_type):
+        with pytest.raises(SystemExit) as exc:
+            _create(tmp_path, "app", project_type, modules=["core", "gdpr"])
+        assert exc.value.code == 1
+        assert "gdpr requires auth: add auth or drop gdpr" in capsys.readouterr().err
+        assert not (tmp_path / "app").exists()
+
+    def test_gdpr_with_auth_generates(self, tmp_path):
+        assert _create(tmp_path, "app", "minimal", modules=["core", "auth", "gdpr"]).exists()

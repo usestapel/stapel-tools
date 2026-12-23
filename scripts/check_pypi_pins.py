@@ -14,7 +14,8 @@ What it checks, per released registry row (``released`` not False), asking
 PyPI's JSON API (the index, never a tag or a sibling checkout):
 
 * PIN001 (error): the pin is not on PyPI, and the row does not say
-  ``ahead_of_pypi`` — the scaffold hands out a requirement nothing satisfies;
+  ``ahead_of_pypi`` — the scaffold hands out a requirement nothing satisfies.
+  A yanked pin is PIN001 too (with or without that flag), with its reason;
 * PIN002 (error under ``--strict``, listed otherwise): PyPI has a newer
   release OUTSIDE the rendered ceiling (a new minor or major) — a stale
   ceiling; the scaffold cannot install it;
@@ -106,6 +107,18 @@ def _released_versions(name: str, attempts: int = 5) -> list[str]:
     raise ConnectionError(f"{url}: {last}")
 
 
+def _yank_reason(name: str, version: str) -> str | None:
+    """The yank reason of one release ("" when none was given), or None when
+    the release is not yanked or the index cannot say."""
+    url = f"https://pypi.org/pypi/{name}/{version}/json"
+    try:
+        with urllib.request.urlopen(url, timeout=20) as resp:
+            info = json.load(resp)["info"]
+    except (urllib.error.URLError, OSError):
+        return None
+    return (info.get("yanked_reason") or "") if info.get("yanked") else None
+
+
 def _annotate(level: str, text: str) -> None:
     """A GitHub Actions annotation when running there; nothing elsewhere."""
     if os.environ.get("GITHUB_ACTIONS") == "true":
@@ -149,7 +162,14 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         checked += 1
         verdict, newest = classify(pin, released)
-        if verdict == "missing" and not info.get("ahead_of_pypi"):
+        yanked = _yank_reason(name, pin) if verdict == "missing" else None
+        if yanked is not None:
+            errors += 1
+            line = (f"PIN001 {key}: pin {pin} of {name} is YANKED on PyPI "
+                    f"({yanked or 'no reason given'}) — move the registry pin")
+            print(line)
+            _annotate("error", line)
+        elif verdict == "missing" and not info.get("ahead_of_pypi"):
             errors += 1
             line = f"PIN001 {key}: pin {pin} of {name} is not on PyPI (newest {newest})"
             print(line)

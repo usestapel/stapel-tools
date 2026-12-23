@@ -495,7 +495,7 @@ def inject_instance_workspace(
     can create a workspace (stapel_workspaces.W002), the bootstrap admin is a
     guest with no space, and every module that files data under a workspace
     (recordings) refuses it. The id is minted here, once per project, and
-    bootstrap creates the workspace under it (``provision_space``). An
+    bootstrap creates the workspace under it (``workspaces_provision_space``). An
     explicit value still wins."""
     if "workspaces" not in selected or comp is None or comp.model != "internal":
         return module_config

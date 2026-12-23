@@ -520,7 +520,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # `shell_provider` around the member shell whenever this pair is in.
     "workspaces": ReactBinding(
         package="@stapel/workspaces-react",
-        version="0.25.0",
+        version="0.25.1",
         provider="WorkspacesProvider",
         create_runtime="createWorkspacesRuntime",
         register_i18n="registerWorkspacesI18n",
