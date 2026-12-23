@@ -1308,17 +1308,18 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
     # A private client name must not leave this machine in a public tree or a
     # commit message (stapel-exposure-lint EXP001/EXP002; the list is
-    # ~/.stapel/private-names, outside every repo). Skipped where the tool is
-    # not on PATH — a checkout without stapel-tools is not the owner's.
-    # --strict: a list that resolves to zero names (EXP000) or a tree the
-    # lint cannot classify (EXP003) refuses the push — a new machine once
-    # pushed through this stage having checked nothing.
-    if command -v stapel-exposure-lint >/dev/null 2>&1; then
-        if [ -z "$remote_sha" ] || [ "$remote_sha" = "$zero" ]; then
-            stapel-exposure-lint --strict --pushed "$local_sha"
-        else
-            stapel-exposure-lint --strict --pushed "$local_sha" --remote "$remote_sha"
-        fi
+    # ~/.stapel/private-names, outside every repo). A missing tool, a list
+    # that resolves to zero names (EXP000, --strict) or a tree the lint cannot
+    # classify (EXP003) refuses the push — a new machine once pushed through
+    # this stage having checked nothing. --ref: the name the remote will show.
+    if ! command -v stapel-exposure-lint >/dev/null 2>&1; then
+        echo "REFUSING to push: stapel-exposure-lint is not on PATH (pip install stapel-tools)" >&2
+        exit 1
+    fi
+    if [ -z "$remote_sha" ] || [ "$remote_sha" = "$zero" ]; then
+        stapel-exposure-lint --strict --pushed "$local_sha" --ref "$remote_ref"
+    else
+        stapel-exposure-lint --strict --pushed "$local_sha" --remote "$remote_sha" --ref "$remote_ref"
     fi
 
     # A RELEASE TAG may not be cut over stale contract artifacts.

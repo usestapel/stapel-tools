@@ -4,18 +4,32 @@
 
 ### Upgrade — `stapel-exposure-lint`
 
-- **Hooks and workflows need no change**: every command line in use keeps
-  working, with the same exit codes (0 clean, 1 findings, 2 no verdict).
+- **What changes for hooks and workflows.** Every command line in use is still
+  accepted and the exit codes mean the same (0 clean, 1 findings, 2 no verdict),
+  but some runs that passed now fail:
+  - a public or unrecognised project without a list fails `--pushed` and
+    `--commits` (EXP000); a private one still passes them with a banner, unless
+    `--strict`, `--require-names` or CI asks for the list, as before;
+  - a file or directory that cannot be read is exit 2 with `--strict`,
+    `--require-names`, `--commits` and in CI; git that is missing, refuses the
+    repository or cannot read an object is exit 2 always, and so is `--commits`
+    outside a repository;
+  - a new branch or tag whose name holds a private name fails `--pushed`
+    (EXP004);
+  - `--pushed ""` is a usage error; it used to scan the working tree;
+  - `make release-check` of this repository needs npm and the network.
 - **A finding no longer shows the name or the line.** It gives the file and
   line, the kind of object, and the hash of the list entry; a path that itself
   holds a name is printed as a hash. `--local-detail` shows the matched line at
   a terminal and is refused when `CI` is set. In CI the output is one verdict
   line with counts, and `--json` has no locations there. Anything that parsed
   the messages must read `rule`, `kind`, `path`, `line` and `entry` instead.
-- **A missing or unreadable list now fails `--pushed` and `--commits`** without
-  `--strict` too (EXP000), and `--allow-empty` does not change that. A
-  contributor without the list sets `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`;
-  README lists where that is ignored.
+- `--allow-empty` does not excuse a missing list in a public project's `--pushed`
+  or `--commits`. A contributor without the list sets
+  `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`; it is ignored when any remote
+  pushes to the `usestapel` organisation, and README lists where else.
+- **An exception excuses its own token only.** `!acme-widget` no longer covers
+  `acme widget` or `acme. Widget`; list the spelling with a space if it is meant.
 - **It finds more**, so a tree that was green can turn red. For a real word add
   a `!token` exception to the list. `.lock` files are now read.
 
@@ -31,9 +45,19 @@
 - Text that is not valid UTF-8 is read instead of skipped; skipped binary and
   vendored files are counted in the summary line. A tree git cannot read is
   exit 2, where it used to pass.
+- Symbolic links in the working tree are checked by name and target instead of
+  being followed. Objects replaced with `git replace` are read as they are pushed.
+- An unexpected error prints its type only, never a traceback.
 - New: `--selftest FILE` fails unless the list and the engine flag every place
   known to hold a private name, so an incomplete list cannot look green.
 - New: `STAPEL_PRIVATE_NAMES_EXTRA_FILE`, a second list for spelling variants.
+
+### Changed — the generated pre-push hook
+
+- It refuses the push when `stapel-exposure-lint` is not on `PATH`, where it
+  skipped the check, and passes `--ref` with the name the remote will show, so it
+  needs stapel-tools 0.92.4. The hook's version marker is still v3 and existing
+  hooks are not touched: copy the stage from the template to get it.
 
 ### Changed — registry pins
 
@@ -43,7 +67,8 @@
 
 - Every PyPI pin and every npm pin of the registry must exist on its index
   (`scripts/check_registry_index.py`). It needs the network and npm, so it is
-  not in `make check`; it fails when an index gives no answer. CI's e2e job and
+  not in `make check`; it fails when an index gives no answer, after three tries
+  for npm, and names a yanked pin as yanked. CI's e2e job and
   `make release-check` run it.
 
 ### Fixed

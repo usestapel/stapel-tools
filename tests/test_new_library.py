@@ -3,6 +3,9 @@ import compileall
 import json
 import shutil
 import subprocess
+from pathlib import Path
+
+import pytest
 
 from stapel_tools.new_library import build_context, file_plan, scaffold_library
 
@@ -316,8 +319,36 @@ class TestPrePushScansWhatIsPushed:
         assert "git archive" in PRE_PUSH
         assert "--pushed" in PRE_PUSH
 
-    def test_dirty_worktree_does_not_fail_a_clean_push(self, tmp_path, monkeypatch):
+    def test_a_missing_linter_refuses_the_push(self, tmp_path, monkeypatch):
+        """It used to be skipped in silence, and the push looked checked."""
         _skip_unless_push_tools()
+        root = _repo_with_hook(tmp_path)
+        tools = tmp_path / "bin"
+        tools.mkdir()
+        (tools / "ruff").symlink_to(shutil.which("ruff"))
+        monkeypatch.setenv("PATH", f"{tools}:{Path(shutil.which('git')).parent}:/usr/bin:/bin")
+        if shutil.which("stapel-exposure-lint"):
+            pytest.skip("stapel-exposure-lint is installed next to git")
+        refused = _git(root, "push", "-q", "origin", "main")
+        assert refused.returncode != 0
+        assert "stapel-exposure-lint is not on PATH" in refused.stdout + refused.stderr
+
+    def test_the_name_the_remote_will_show_is_checked(self, tmp_path, monkeypatch):
+        """EXP004: `git push origin clean:named`, for a new ref and an existing one."""
+        _skip_unless_push_tools(exposure=True)
+        _configured_names(tmp_path, monkeypatch, "zyxcorp")
+        root = _repo_with_hook(tmp_path, visibility="public")
+        assert _git(root, "push", "-q", "origin", "main").returncode == 0
+        refused = _git(root, "push", "-q", "origin", "main:refs/heads/zyxcorp-fix")
+        assert refused.returncode != 0
+        assert "EXP004" in refused.stdout + refused.stderr
+        # the local name is not what is published
+        _git(root, "branch", "zyxcorp-local")
+        ok = _git(root, "push", "-q", "origin", "zyxcorp-local:refs/heads/fix")
+        assert ok.returncode == 0, ok.stdout + ok.stderr
+
+    def test_dirty_worktree_does_not_fail_a_clean_push(self, tmp_path, monkeypatch):
+        _skip_unless_push_tools(exposure=True)
         _configured_names(tmp_path, monkeypatch)
         root = _repo_with_hook(tmp_path)
         (root / "clean.py").write_text("VALUE = 1\n", encoding="utf-8")
