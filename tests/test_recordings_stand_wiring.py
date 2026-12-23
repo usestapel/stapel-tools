@@ -53,7 +53,7 @@ def test_internal_recordings_stand_is_wired_end_to_end(tmp_path):
 
     boot = (svc / "bootstrap.sh").read_text()
     superuser_at = boot.index('optional "superuser" ensure_superuser')
-    ws_at = boot.index('optional "instance-workspace" python manage.py provision_space')
+    ws_at = boot.index('optional "instance-workspace" python manage.py workspaces_provision_space')
     assert superuser_at < ws_at
     assert '--owner "${DJANGO_SUPERUSER_USERNAME:-}"' in boot
 

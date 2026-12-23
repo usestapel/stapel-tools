@@ -133,8 +133,8 @@ STAPEL_LIBS = {
         # 0.28.0: the recipient and desk frozen on the payment (migration
         # 0012, expand-only, database defaults); payment calls refuse to run
         # inside a caller's transaction.
-        "pin": "0.29.1",
-        "ahead_of_pypi": False,  # PyPI 0.29.1 @ 2026-12-23
+        "pin": "0.29.2",
+        "ahead_of_pypi": False,  # PyPI 0.29.2 @ 2026-12-23 (pypi.org JSON)
     },
     "cdn": {
         "repo": "https://github.com/usestapel/stapel-cdn.git",
@@ -162,9 +162,10 @@ STAPEL_LIBS = {
         # 0.34.0: route axes; feed and push devices stay on (the bell and the
         # push pane the scaffold mounts), inbox and preferences default off.
         # 0.34.1: migration 0016 gives notificationlog.reason a database
-        # default.
-        "pin": "0.35.2",
-        "ahead_of_pypi": False,  # PyPI 0.35.2 @ 2026-12-23 (pip index versions)
+        # default. 0.36.0: undelivered pushes in the feed and one summary after
+        # quiet hours, both off by default; no migration, no new key emitted.
+        "pin": "0.36.0",
+        "ahead_of_pypi": False,  # PyPI 0.36.0 @ 2026-12-23 (pypi.org JSON)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -1183,7 +1184,8 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.36.1 (2026-12-17): `npm view @stapel/core version` -> 0.36.1.
     # 0.37.0 (2026-12-23): `npm view @stapel/core version` -> 0.37.0;
     # `@stapel/chat-react` 0.28.0 peers `>=0.37.0`.
-    "@stapel/core": "0.37.0",
+    # 0.38.0 (2026-12-23): `npm view @stapel/core version` -> 0.38.0.
+    "@stapel/core": "0.38.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has
@@ -1437,7 +1439,8 @@ FRONTEND_IMAGE_PACKAGE = "@stapel/image"
 # peers `">=0.5.0 <1.0.0"`. 0.6.1 (`npm view @stapel/image version`,
 # 2026-12-16): what npm serves; every pair's peer range admits it.
 # 0.6.2 (`npm view @stapel/image version`, 2026-12-17).
-FRONTEND_IMAGE_VERSION = "0.6.2"
+# 0.6.3 (`npm view @stapel/image version`, 2026-12-23).
+FRONTEND_IMAGE_VERSION = "0.6.3"
 
 
 # Broker per project type: minimal never gets one, microservices requires one
@@ -2696,7 +2699,7 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
     module_config = inject_instance_workspace(module_config, feature_modules, auth_comp)
     module_config = inject_recordings_ownership(module_config, feature_modules)
     seed_cmds = seed_commands(feature_modules) + (
-        ['python manage.py provision_space --owner "$DJANGO_SUPERUSER_USERNAME"']
+        ['python manage.py workspaces_provision_space --owner "$DJANGO_SUPERUSER_USERNAME"']
         if instance_workspace_selected(feature_modules, auth_comp) else []
     )
     posture_block = render_base_posture(
@@ -3546,6 +3549,16 @@ def create_project(
         if want_auth is None:
             want_auth = auth_comp.has_login_route
     module_config = merge_auth_axes(module_config, auth_comp)
+
+    # stapel-gdpr refuses to pass `manage.py check` (gdpr.E021) when nothing
+    # shows the account's user row is in this project; a generated project
+    # shows that only by installing stapel-auth. A microservices root wires no
+    # feature module, so it has nothing to refuse.
+    if project_type != "microservices":
+        chosen = _expand_with_requires([m for m in modules if m != "core"])
+        if "gdpr" in chosen and "auth" not in chosen:
+            print("Error: gdpr requires auth: add auth or drop gdpr", file=sys.stderr)
+            sys.exit(1)
 
     # The shell composition is checked here, before anything is written, with
     # the same inputs the frontend scaffold will plan from.
