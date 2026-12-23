@@ -7,13 +7,17 @@
 - **What changes for hooks and workflows.** Every command line in use is still
   accepted and the exit codes mean the same (0 clean, 1 findings, 2 no verdict),
   but some runs that passed now fail:
+  - a repository with any remote that pushes to the `usestapel` organisation is
+    checked as a public one, whatever its manifest or `.stapel-visibility` says;
   - a public or unrecognised project without a list fails `--pushed` and
-    `--commits` (EXP000); a private one still passes them with a banner, unless
-    `--strict`, `--require-names` or CI asks for the list, as before;
+    `--commits` (EXP000); a private one that pushes nowhere in the organisation
+    still passes them with a banner, unless `--strict`, `--require-names` or CI
+    asks for the list, as before;
   - a file or directory that cannot be read is exit 2 with `--strict`,
-    `--require-names`, `--commits` and in CI; git that is missing, refuses the
-    repository or cannot read an object is exit 2 always, and so is `--commits`
-    outside a repository;
+    `--require-names`, `--commits` and in CI. In a public project `--pushed` and
+    `--commits` are exit 2 when git is missing, refuses the repository or cannot
+    read an object, and so is `--commits` outside a repository; in any other
+    repository those modes are exit 2 when git cannot say where it pushes;
   - a new branch or tag whose name holds a private name fails `--pushed`
     (EXP004);
   - `--pushed ""` is a usage error; it used to scan the working tree;
@@ -27,7 +31,9 @@
 - `--allow-empty` does not excuse a missing list in a public project's `--pushed`
   or `--commits`. A contributor without the list sets
   `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`; it is ignored when any remote
-  pushes to the `usestapel` organisation, and README lists where else.
+  pushes to the `usestapel` organisation, and README lists where else. In a
+  fork's clone that also fetches from the organisation, run
+  `git remote set-url --push upstream no-push`.
 - **An exception excuses its own token only.** `!acme-widget` no longer covers
   `acme widget` or `acme. Widget`; list the spelling with a space if it is meant.
 - **It finds more**, so a tree that was green can turn red. For a real word add
@@ -55,13 +61,20 @@
 ### Changed — the generated pre-push hook
 
 - It refuses the push when `stapel-exposure-lint` is not on `PATH`, where it
-  skipped the check, and passes `--ref` with the name the remote will show, so it
-  needs stapel-tools 0.92.4. The hook's version marker is still v3 and existing
+  skipped the check, and for a new ref passes `--ref` with the name the remote will
+  show, so it needs stapel-tools 0.92.4. The hook's version marker is still v3 and existing
   hooks are not touched: copy the stage from the template to get it.
 
 ### Changed — registry pins
 
 - stapel-chat 0.18.0 → 0.19.1 (renders `>=0.19.1,<0.20`)
+- stapel-notifications 0.36.0 → 0.37.0 (renders `>=0.37.0,<0.38`): a type in
+  `STAPEL_NOTIFICATIONS["TYPES"]` without a `channels` list refuses startup
+  (`stapel_notifications.E016`), and there is one migration. The scaffold declares
+  no types of its own.
+- stapel-video 0.15.0 → 0.16.0 (renders `>=0.16.0,<0.17`): migrate before the new
+  code serves requests. `MEDIA_BOUNDARY` is left undeclared, which keeps the old
+  behaviour and warns at boot (`stapel_video.W011`); its changelog has the rollout.
 
 ### Added — `make index-check`
 

@@ -164,8 +164,10 @@ STAPEL_LIBS = {
         # 0.34.1: migration 0016 gives notificationlog.reason a database
         # default. 0.36.0: undelivered pushes in the feed and one summary after
         # quiet hours, both off by default; no migration, no new key emitted.
-        "pin": "0.36.0",
-        "ahead_of_pypi": False,  # PyPI 0.36.0 @ 2026-12-23 (pypi.org JSON)
+        # 0.37.0: a TYPES entry needs a `channels` list (E016; the scaffold
+        # declares no types); migration 0018 adds a column with a default.
+        "pin": "0.37.0",
+        "ahead_of_pypi": False,  # PyPI 0.37.0 @ 2026-12-23 (pypi.org JSON)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -547,8 +549,10 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Video calls (rooms, lobby, LiveKit-backed by default)",
         "default": False,
-        "pin": "0.15.0",
-        "ahead_of_pypi": False,  # PyPI 0.15.0 @ 2026-12-23 (pypi.org JSON)
+        # 0.16.0: an empty MEDIA_BOUNDARY keeps the behaviour of 0.15 and warns
+        # (W011); `proxy` needs the operator's own proxy, so it is not emitted.
+        "pin": "0.16.0",
+        "ahead_of_pypi": False,  # PyPI 0.16.0 @ 2026-12-23 (pypi.org JSON)
         "http": True,
         "url_prefix": "video/",
         # The lobby socket speaks the realtime v1 envelope (hard dependency).
