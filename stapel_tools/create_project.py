@@ -379,8 +379,10 @@ STAPEL_LIBS = {
         # GET capabilities; no migration, no setting.
         # 0.18.0: attachments are a CdnRefListField; the hand-rolled
         # claim sync is gone (AlterField, no DDL, no setting).
-        "pin": "0.18.0",
-        "ahead_of_pypi": False,  # PyPI 0.18.0 @ 2026-12-16 (pypi.org JSON)
+        # 0.19.1: direct-message notifications (off), DIRECT_MESSAGE_AUTHORIZER,
+        # groups of at most 50 others; no migration. 0.19.0 never reached PyPI.
+        "pin": "0.19.1",
+        "ahead_of_pypi": False,  # PyPI 0.19.1 @ 2026-12-23 (pypi.org JSON)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse

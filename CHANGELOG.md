@@ -35,6 +35,17 @@
   known to hold a private name, so an incomplete list cannot look green.
 - New: `STAPEL_PRIVATE_NAMES_EXTRA_FILE`, a second list for spelling variants.
 
+### Changed — registry pins
+
+- stapel-chat 0.18.0 → 0.19.1 (renders `>=0.19.1,<0.20`)
+
+### Added — `make index-check`
+
+- Every PyPI pin and every npm pin of the registry must exist on its index
+  (`scripts/check_registry_index.py`). It needs the network and npm, so it is
+  not in `make check`; it fails when an index gives no answer. CI's e2e job and
+  `make release-check` run it.
+
 ### Fixed
 
 - The bootstrap admin's e-mail is written together with its verified flag

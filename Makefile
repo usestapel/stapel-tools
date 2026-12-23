@@ -35,7 +35,7 @@ PYTHON ?= python
 # `preset-gate` holds every composite's installed preset.py equal to
 # STAPEL_LIBS (apps, order, mounts, defaults shape, frontend pairs). It reads
 # the INSTALLED composites, so it needs the `test` extra.
-.PHONY: cdn-inversion kmp-vendor check lint test nav-sync sibling-lint peer-graph pins-check hooks-doctor preset-gate composite-gates golden golden-update registry-export registry-export-check release-check
+.PHONY: cdn-inversion kmp-vendor check lint test nav-sync sibling-lint peer-graph pins-check index-check hooks-doctor preset-gate composite-gates golden golden-update registry-export registry-export-check release-check
 
 check: hooks-doctor lint sibling-lint nav-sync kmp-vendor registry-export-check preset-gate golden test
 
@@ -103,6 +103,12 @@ cdn-inversion:
 pins-check:
 	$(PYTHON) scripts/check_pypi_pins.py --strict
 
+# Network and npm: every PyPI pin and every npm pin of the registry exists on its
+# index. Not part of `check` (which must run offline); an unreachable index is a
+# failure, never a skip. CI runs it in the e2e job, which has node.
+index-check:
+	$(PYTHON) scripts/check_registry_index.py
+
 test:
 	$(PYTHON) -m pytest -q -p no:cacheprovider
 
@@ -114,6 +120,7 @@ test:
 #   release-check.sh       on main, contains every earlier v* tag
 #   check_release_version  tree clean, HEAD == origin/main, v<version> unused, CHANGELOG section
 #   pins (strict)          PIN001/PIN002/PIN003 against PyPI — the blocking pin gate
+#   check_registry_index   every PyPI and npm pin exists on its index (needs npm)
 #   check                  everything CI runs that a laptop can run
 RELEASE_CHECK_SH ?= sh ./release-check.sh
 
@@ -121,5 +128,6 @@ release-check:
 	$(RELEASE_CHECK_SH)
 	$(PYTHON) scripts/check_release_version.py
 	$(PYTHON) scripts/check_pypi_pins.py --strict
+	$(PYTHON) scripts/check_registry_index.py
 	$(MAKE) --no-print-directory check PYTHON="$(PYTHON)"
 	@echo "release-check: every pre-tag gate is green — tag with: git tag -a v<version> -m ... && git push origin v<version>"

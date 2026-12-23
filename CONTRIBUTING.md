@@ -89,7 +89,7 @@ change per commit; add a CHANGELOG entry under **Unreleased**.
 2. `make release-check` — run it bare, never through a pipe; it runs
    `release-check.sh`, `scripts/check_release_version.py` (clean tree,
    HEAD = `origin/main`, `vX.Y.Z` unused, CHANGELOG section), the strict pin
-   gate and `make check`, and exits non-zero on the first red gate.
+   gate, `make index-check` (needs npm) and `make check`, and exits non-zero on the first red gate.
 3. `git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z` (annotated, by name).
 4. Wait for the Publish run. Its pin step refuses only a pin that is not on
    PyPI or not a final release inside its range; a newer upstream that
