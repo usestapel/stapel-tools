@@ -147,8 +147,8 @@ STAPEL_LIBS = {
         # under its original name; .3gp/.m4v accepted; no migration.
         # 0.33.0: stapel_cdn.testing (sweep survival) and the dry-run
         # sweep probe; no migration, no new setting.
-        "pin": "0.35.0",
-        "ahead_of_pypi": False,  # PyPI 0.35.0 @ 2026-12-17 (pip index versions)
+        "pin": "0.35.1",
+        "ahead_of_pypi": False,  # PyPI 0.35.1 @ 2026-12-23 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -206,8 +206,8 @@ STAPEL_LIBS = {
         # axes; email invitations stay on, phone invitations, my invitations
         # and join codes default off; GET v1/capabilities. 0.43.1: migration
         # 0015 gives the invitation columns database defaults.
-        "pin": "0.43.1",
-        "ahead_of_pypi": False,  # PyPI 0.43.1 @ 2026-12-12 (pypi.org JSON)
+        "pin": "0.44.0",
+        "ahead_of_pypi": False,  # PyPI 0.44.0 @ 2026-12-23 (pypi.org JSON)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -224,8 +224,8 @@ STAPEL_LIBS = {
         # 0.9.6: a failed archive deletion is retried, never orphaned; one
         # additive migration (0007), daily `reconcile_export_store` through
         # get_gdpr_beat_schedule().
-        "pin": "0.9.6",
-        "ahead_of_pypi": False,  # PyPI 0.9.6 @ 2026-12-09 (pip index versions)
+        "pin": "0.10.0",
+        "ahead_of_pypi": False,  # PyPI 0.10.0 @ 2026-12-23 (pypi.org JSON)
     },
     # --- second onboarding wave (2026-07-11, static-scaffold-and-config.md §2
     # follow-up): 14 sibling checkouts brought into the registry. Dict order

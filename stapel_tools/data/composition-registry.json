@@ -658,7 +658,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/listings-react",
-          "version": "0.43.1",
+          "version": "0.43.2",
           "released": true,
           "entries": [
             "listings.detail",

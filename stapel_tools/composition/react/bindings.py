@@ -330,7 +330,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # cannot each carry "Post a listing".
     "listings": ReactBinding(
         package="@stapel/listings-react",
-        version="0.43.1",
+        version="0.43.2",
         provider="ListingsProvider",
         create_runtime="createListingsRuntime",
         register_i18n="registerListingsI18n",

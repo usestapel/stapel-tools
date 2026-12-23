@@ -22,8 +22,10 @@ clean result when it found no package.
 PyPI: stapel-notifications 0.35.2 (renders `>=0.35.2,<0.36`), stapel-agent
 0.42.2 (`>=0.42.2,<0.43`), stapel-classified 0.12.0 (`>=0.12.0,<0.13`),
 stapel-billing 0.29.1 and stapel-realtime 0.3.1 (patch floors). npm: `@stapel/core` 0.37.0,
-`@stapel/chat-react` 0.28.0, `@stapel/notifications-react` 0.15.0. Generated
-projects move accordingly.
+`@stapel/chat-react` 0.28.0, `@stapel/notifications-react` 0.15.0,
+`@stapel/listings-react` 0.43.2. Also stapel-workspaces 0.44.0
+(`>=0.44.0,<0.45`), stapel-gdpr 0.10.0 (`>=0.10.0,<0.11`) and stapel-cdn 0.35.1
+(patch floor). Generated projects move accordingly.
 
 ### Fixed — `stapel-cdn-lint` flagged its own vocabulary
 
