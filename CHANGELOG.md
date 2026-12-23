@@ -10,6 +10,7 @@ Patch: registry pins, the renamed workspace bootstrap command, and a refusal of
 ### Changed — registry pins
 
 - stapel-billing 0.29.1 → 0.29.2 (renders `>=0.29.2,<0.30`)
+- stapel-notifications 0.35.2 → 0.36.0 (renders `>=0.36.0,<0.37`)
 - `@stapel/core` 0.37.0 → 0.38.0
 - `@stapel/image` 0.6.2 → 0.6.3
 - `@stapel/workspaces-react` 0.25.0 → 0.25.1

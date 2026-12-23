@@ -162,9 +162,10 @@ STAPEL_LIBS = {
         # 0.34.0: route axes; feed and push devices stay on (the bell and the
         # push pane the scaffold mounts), inbox and preferences default off.
         # 0.34.1: migration 0016 gives notificationlog.reason a database
-        # default.
-        "pin": "0.35.2",
-        "ahead_of_pypi": False,  # PyPI 0.35.2 @ 2026-12-23 (pip index versions)
+        # default. 0.36.0: undelivered pushes in the feed and one summary after
+        # quiet hours, both off by default; no migration, no new key emitted.
+        "pin": "0.36.0",
+        "ahead_of_pypi": False,  # PyPI 0.36.0 @ 2026-12-23 (pypi.org JSON)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
