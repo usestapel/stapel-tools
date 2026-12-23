@@ -12,7 +12,26 @@ CMD001 reports two `stapel_*` packages sharing a command name, CMD002 a
 prints them and stays green; `stapel-command-lint --strict` exits 1. A library
 alias that hands over to another app's command declares it with
 `__stapel_defers_to_host__ = "<canonical command>"`. Composed into
-`stapel-verify` on the `python` surface; static, boots no Django.
+`stapel-verify` on the `python` surface; static, boots no Django. Every run
+states what it compared (`compared N commands from M stapel packages and K
+host commands`), and says "nothing to compare against" instead of reporting a
+clean result when it found no package.
+
+### Changed — registry and frontend pins follow PyPI and npm
+
+PyPI: stapel-notifications 0.35.2 (renders `>=0.35.2,<0.36`), stapel-agent
+0.42.2 (`>=0.42.2,<0.43`). npm: `@stapel/core` 0.37.0,
+`@stapel/chat-react` 0.28.0, `@stapel/notifications-react` 0.15.0. Generated
+projects move accordingly.
+
+### Fixed — `stapel-cdn-lint` flagged its own vocabulary
+
+`stapel-cdn-lint .` in this repository reported two CDN002 errors on the
+constant that defines the names the rule looks for. That one file of this
+distribution is now read as the definition; a `sync_cdn_refs` call there, or
+the names anywhere else, are still reported. `make cdn-inversion` compares
+courses, cms and moderation with their released fixes (v0.2.0, v0.2.0,
+v0.10.1) instead of listing them as pending.
 
 
 ## [0.92.1] — 2026-12-22

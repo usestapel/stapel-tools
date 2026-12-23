@@ -163,8 +163,8 @@ STAPEL_LIBS = {
         # push pane the scaffold mounts), inbox and preferences default off.
         # 0.34.1: migration 0016 gives notificationlog.reason a database
         # default.
-        "pin": "0.34.3",
-        "ahead_of_pypi": False,  # PyPI 0.34.3 @ 2026-12-17 (pip index versions)
+        "pin": "0.35.2",
+        "ahead_of_pypi": False,  # PyPI 0.35.2 @ 2026-12-23 (pip index versions)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -245,8 +245,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "LLM facade (complete/translate/transcribe/summarize/image)",
         "default": False,
-        "pin": "0.40.1",
-        "ahead_of_pypi": False,  # PyPI 0.40.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.42.2",
+        "ahead_of_pypi": False,  # PyPI 0.42.2 @ 2026-12-23 (pip index versions)
         "http": True,
         "url_prefix": "agent/",
         "requires": [],
@@ -1181,7 +1181,9 @@ FRONTEND_REACT_CORE_DEPS = {
     # `@stapel/auth-react` 0.30.0 and later peer `>=0.34.0`.
     # 0.35.0 (2026-12-17): `npm view @stapel/core version` -> 0.35.0.
     # 0.36.1 (2026-12-17): `npm view @stapel/core version` -> 0.36.1.
-    "@stapel/core": "0.36.1",
+    # 0.37.0 (2026-12-23): `npm view @stapel/core version` -> 0.37.0;
+    # `@stapel/chat-react` 0.28.0 peers `>=0.37.0`.
+    "@stapel/core": "0.37.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has

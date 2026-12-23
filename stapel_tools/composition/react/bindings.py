@@ -207,7 +207,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # FRONTEND_IMAGE_VERSION 0.5.0 meets.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.27.0",
+        version="0.28.0",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -383,7 +383,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # session) and it opens the feed entry above.
     "notifications": ReactBinding(
         package="@stapel/notifications-react",
-        version="0.14.0",
+        version="0.15.0",
         provider="NotificationsProvider",
         create_runtime="createNotificationsRuntime",
         register_i18n="registerNotificationsI18n",
