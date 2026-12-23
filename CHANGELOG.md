@@ -20,7 +20,8 @@ clean result when it found no package.
 ### Changed — registry and frontend pins follow PyPI and npm
 
 PyPI: stapel-notifications 0.35.2 (renders `>=0.35.2,<0.36`), stapel-agent
-0.42.2 (`>=0.42.2,<0.43`). npm: `@stapel/core` 0.37.0,
+0.42.2 (`>=0.42.2,<0.43`), stapel-classified 0.12.0 (`>=0.12.0,<0.13`),
+stapel-billing 0.29.1 and stapel-realtime 0.3.1 (patch floors). npm: `@stapel/core` 0.37.0,
 `@stapel/chat-react` 0.28.0, `@stapel/notifications-react` 0.15.0. Generated
 projects move accordingly.
 

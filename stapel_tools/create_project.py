@@ -133,8 +133,8 @@ STAPEL_LIBS = {
         # 0.28.0: the recipient and desk frozen on the payment (migration
         # 0012, expand-only, database defaults); payment calls refuse to run
         # inside a caller's transaction.
-        "pin": "0.29.0",
-        "ahead_of_pypi": False,  # PyPI 0.29.0 @ 2026-12-17 (pip index versions)
+        "pin": "0.29.1",
+        "ahead_of_pypi": False,  # PyPI 0.29.1 @ 2026-12-23
     },
     "cdn": {
         "repo": "https://github.com/usestapel/stapel-cdn.git",
@@ -348,8 +348,8 @@ STAPEL_LIBS = {
         "default": False,
         # 0.2.4: an accepted socket closes 4401 when its token expires (needs
         # the `exp` stapel-core 0.100.0 stamps); stapel-chat 0.15.2 floors it.
-        "pin": "0.3.0",
-        "ahead_of_pypi": False,  # PyPI 0.3.0 @ 2026-12-17 (pip index versions)
+        "pin": "0.3.1",
+        "ahead_of_pypi": False,  # PyPI 0.3.1 @ 2026-12-23
         "http": False,
         "url_prefix": None,
         "extras": ["channels", "redis"],
@@ -807,8 +807,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Composite: classified ads — shop + geo + search + moderation + vocabularies",
         "default": False,
-        "pin": "0.11.1",
-        "ahead_of_pypi": False,  # PyPI 0.11.1 @ 2026-10-22
+        "pin": "0.12.0",
+        "ahead_of_pypi": False,  # PyPI 0.12.0 @ 2026-12-23
         # Since stapel-classified 0.2.0 the composite mounts a surface of its
         # own (the conversation<->listing join and its cards) under
         # classified/api/ (its urls.py contributes v1/).
