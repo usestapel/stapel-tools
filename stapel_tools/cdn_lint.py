@@ -120,6 +120,10 @@ OWNER_DISTRIBUTIONS = frozenset({"stapel-core", "stapel-cdn"})
 #: Comm names of the hand-rolled registration (Function and event).
 SYNC_NAMES = frozenset({"cdn.refs_sync", "cdn.ref.sync"})
 
+#: Where ``SYNC_NAMES`` is defined: in this one file of this one distribution
+#: the names are the rule's vocabulary, not a registration.
+VOCABULARY_HOME = ("stapel-tools", "stapel_tools/cdn_lint.py")
+
 SKIP_DIRS = {
     ".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist",
     ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "site-packages",
@@ -688,12 +692,14 @@ def check_hand_rolled(package: Package) -> list[Finding]:
         if _is_test_path(package.project, path):
             continue
         rel = _rel(package.project, path)
+        defines_names = (package.distribution, Path(rel).as_posix()) == VOCABULARY_HOME
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and _call_name(node) == "sync_cdn_refs":
                 what = "sync_cdn_refs(...)"
             elif (
                 isinstance(node, ast.Constant) and isinstance(node.value, str)
                 and node.value in SYNC_NAMES
+                and not defines_names
             ):
                 # The call itself, or the comm name parked in a setting the
                 # module later calls (``"MEDIA_REFS_FUNCTION": "cdn.refs_sync"``).

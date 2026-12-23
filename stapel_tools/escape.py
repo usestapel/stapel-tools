@@ -249,6 +249,11 @@ _register(
 )
 
 _register(
+    "stapel-command-lint", True, "the `class Command` line",
+    "CMD001", "CMD002",
+)
+
+_register(
     "stapel-surface-lint", True, "the reported line",
     "SUR001", "SUR002", "SUR003",
 )

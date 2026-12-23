@@ -902,6 +902,50 @@ about this file.
 
 Composed into `stapel-verify` (surface `python`).
 
+### `stapel-command-lint` — one command name, two apps
+
+Django has one namespace for management commands: when two installed apps ship
+the same name, `manage.py <name>` runs the one whose app is listed first in
+`INSTALLED_APPS` and the other stops running with no sign.
+
+```bash
+stapel-command-lint .                    # a project, or a stapel library repo
+stapel-command-lint . --fleet --workspace ~/ws   # every visible stapel-* pair
+stapel-command-lint . --strict           # exit 1 on warnings
+```
+
+CMD001 (warning) two `stapel_*` packages ship one command name. CMD002
+(warning) a host app and an installed `stapel_*` package do. Both name the two
+commands and the two apps. Library commands carry a module prefix
+(`billing_grant_credits`).
+
+The check is static: Django's registry is keyed by name, so the losing command
+is already gone from it. A project "installs" its `requirements*.txt` pins,
+the `stapel_*` entries of `INSTALLED_APPS` and the members of an installed
+composite. A package is identified by its `pyproject.toml` name, so a second
+checkout of one library is not a second library.
+
+A library keeping an old command name as an alias that hands over to any other
+app's command declares it in that file, and is then not reported:
+
+```python
+__stapel_defers_to_host__ = "billing_grant_credits"  # the canonical command
+```
+
+The declaration counts only when that other-named command ships beside it.
+
+Every run states what it compared (`compared N commands from M stapel packages
+and K host commands`); with nothing to compare against it says so.
+
+What it cannot see: the alias declaration is trusted (the linter does not
+execute the hand-over, the library's tests must); a package neither installed
+nor checked out nearby; an app added to `INSTALLED_APPS` by code; collisions
+with third-party commands or between two host apps; app order.
+
+A deliberate override says `# noqa: CMD002 - <why>` on the `class Command`
+line (or the line importing `Command`). Composed into `stapel-verify`
+(surface `python`).
+
 ### `stapel-adoption-lint` — honesty gate for stapel-module adoption
 
 ```bash
