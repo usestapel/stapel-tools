@@ -1373,3 +1373,116 @@ class TestTheRemoteDecides:
         monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
         root = self._of_the_org(tmp_path, MISLEADING["declared private"])
         assert run_exposure_lint(root).errors == 1
+
+    def test_a_remote_that_only_fetches_counts_for_the_scope(self, tmp_path, monkeypatch):
+        """... and not for the contributor opt-out: `no-push` keeps working there."""
+        root = self._of_the_org(tmp_path, MISLEADING["declared private"])
+        _git(root, "remote", "set-url", "--push", "upstream", "no-push")
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        assert project_scope(root).public
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+        monkeypatch.delenv(LIST_ENV)
+        monkeypatch.setattr(exposure_lint, "DEFAULT_LIST", tmp_path / "home" / "names")
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+        monkeypatch.setenv(NO_LIST_ENV, "contributor")
+        assert main([str(root), "--pushed", "HEAD"]) == 0
+        _git(root, "remote", "set-url", "--push", "upstream", "git@github.com:usestapel/x.git")
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+
+    NOTE = "scope: private by local git config stapel.visibility"
+
+    @pytest.fixture
+    def mirror(self, tmp_path, monkeypatch) -> Path:
+        """A client's private repository with a copy in the organisation."""
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+        return self._of_the_org(tmp_path, MISLEADING["declared private"])
+
+    def test_a_private_mirror_says_so_in_its_own_config(
+        self, mirror, tmp_path, monkeypatch, capsys
+    ):
+        assert main([str(mirror), "--commits"]) == 1
+        _git(mirror, "config", "--local", "stapel.visibility", "private")
+        for listed in (True, False):
+            if not listed:
+                monkeypatch.setenv(LIST_ENV, str(tmp_path / "absent"))
+            for mode in (["--commits"], ["--pushed", "HEAD"], []):
+                capsys.readouterr()
+                assert main([str(mirror), *mode]) == 0, mode
+                assert capsys.readouterr().err.splitlines().count(self.NOTE) == 1
+                assert main([str(mirror), *mode, "--json"]) == 0
+                assert self.NOTE in json.loads(capsys.readouterr().out)["notes"]
+        assert main([str(mirror), "--commits", "--strict"]) == 1  # asks for the list
+
+    def test_the_key_does_not_make_a_public_manifest_private(self, mirror, capsys):
+        _git(mirror, "config", "--local", "stapel.visibility", "private")
+        (mirror / ".stapel-visibility").unlink()
+        _git(mirror, "commit", "-qam", "public by pyproject.toml")
+        capsys.readouterr()
+        for mode in ([], ["--commits"], ["--pushed", "HEAD"]):
+            assert main([str(mirror), *mode]) == 1
+            assert self.NOTE not in capsys.readouterr().err
+
+    @pytest.mark.parametrize("name", ["CI", "GITHUB_ACTIONS"])
+    def test_ci_ignores_the_key(self, mirror, monkeypatch, name):
+        _git(mirror, "config", "--local", "stapel.visibility", "private")
+        monkeypatch.setenv(name, "true")
+        assert main([str(mirror), "--pushed", "HEAD"]) == 1
+
+    @pytest.mark.parametrize("where", ["global", "included", "worktree", "environment", "public"])
+    def test_only_the_clones_own_config_counts(self, mirror, tmp_path, monkeypatch, where):
+        if where == "global":
+            _git(mirror, "config", "--global", "stapel.visibility", "private")
+        elif where == "included":
+            (mirror / "tracked.cfg").write_text("[stapel]\n\tvisibility = private\n")
+            _git(mirror, "add", "tracked.cfg")
+            _git(mirror, "commit", "-q", "-m", "config")
+            _git(mirror, "config", "--local", "include.path", "../tracked.cfg")
+            assert _git(mirror, "config", "stapel.visibility") == "private"
+        elif where == "worktree":
+            _git(mirror, "config", "--local", "extensions.worktreeConfig", "true")
+            _git(mirror, "config", "--worktree", "stapel.visibility", "private")
+        elif where == "environment":
+            (tmp_path / "gitconfig").write_text("[stapel]\n\tvisibility = private\n")
+            for key, value in {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "stapel.visibility",
+                               "GIT_CONFIG_VALUE_0": "private",
+                               "GIT_CONFIG": str(tmp_path / "gitconfig")}.items():
+                monkeypatch.setenv(key, value)
+        else:
+            _git(mirror, "config", "--local", "stapel.visibility", "public")
+        assert main([str(mirror), "--commits"]) == 1
+
+    def test_ci_alone_asks_for_the_remotes(self, mirror, monkeypatch):
+        _no_git(monkeypatch, lambda args: args[0] == "remote")
+        assert main([str(mirror)]) == 0
+        monkeypatch.setenv("CI", "true")
+        assert main([str(mirror)]) == 2
+
+    def test_a_directory_inside_a_repository_is_in_it(self, mirror, monkeypatch):
+        (mirror / "sub").mkdir()
+        (mirror / "sub" / "package.json").write_text('{"name": "x"}', encoding="utf-8")
+        _no_git(monkeypatch, lambda args: args[0] == "remote")
+        assert main([str(mirror / "sub"), "--strict"]) == 2
+
+    def test_no_leniency_outside_a_repository(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(tmp_path / "absent"))
+        assert main([str(_lib(tmp_path, name="acme-fleet")), "--commits"]) == 1
+        assert "EXP000" in capsys.readouterr().out
+
+    def test_a_package_directory_without_a_manifest_recognises_nothing(self, tmp_path):
+        (tmp_path / "mono" / "packages" / "x").mkdir(parents=True)
+        assert project_scope(tmp_path / "mono").kind == UNRECOGNISED
+
+    @pytest.mark.parametrize("old_git", [False, True])
+    def test_a_garbage_ref_is_not_an_empty_repository(self, mirror, monkeypatch, old_git):
+        """Newer git refuses `symbolic-ref` there; one that answers must not pass."""
+        if old_git:
+            real = exposure_lint._git
+            monkeypatch.setattr(exposure_lint, "_git", lambda project, args, **kw: (
+                b"refs/heads/main\n" if args[0] == "symbolic-ref" else real(project, args, **kw)))
+        assert exposure_lint._no_commits_yet(mirror) is False
+        (mirror / ".git" / "refs" / "heads" / "main").write_text("garbage\n", encoding="utf-8")
+        assert exposure_lint._no_commits_yet(mirror) is False
+        with pytest.raises(exposure_lint.ScanError):
+            exposure_lint._unpushed_commits(mirror)

@@ -7,10 +7,13 @@
 - **What changes for hooks and workflows.** Every command line in use is still
   accepted and the exit codes mean the same (0 clean, 1 findings, 2 no verdict),
   but some runs that passed now fail:
-  - a repository with any remote that pushes to the `usestapel` organisation is
-    checked as a public one, whatever its manifest or `.stapel-visibility` says;
+  - a repository with any remote that fetches from or pushes to the `usestapel`
+    organisation is checked as a public one, whatever its manifest or
+    `.stapel-visibility` says. For a private repository mirrored into the
+    organisation run `git config --local stapel.visibility private` in each clone:
+    its files decide again (CI ignores the key);
   - a public or unrecognised project without a list fails `--pushed` and
-    `--commits` (EXP000); a private one that pushes nowhere in the organisation
+    `--commits` (EXP000); a private one with no remote of the organisation
     still passes them with a banner, unless `--strict`, `--require-names` or CI
     asks for the list, as before;
   - a file or directory that cannot be read is exit 2 with `--strict`,

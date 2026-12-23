@@ -1067,8 +1067,11 @@ and `--commits` are also exit 2 when git is missing, refuses the repository or
 cannot read an object, and so is `--commits` outside a repository; in any other
 repository those modes are exit 2 when git cannot say where it pushes.
 
-**Which projects are checked.** A repository with any remote that pushes to the
-`usestapel` organisation is public, whatever its files say. Otherwise
+**Which projects are checked.** A repository with any remote that fetches from
+or pushes to the `usestapel` organisation is public, whatever its files say. For a
+private repository mirrored into the organisation run
+`git config --local stapel.visibility private` in the clone: its files decide
+again, every run says so, and CI ignores the key. Otherwise
 `.stapel-visibility`, `pyproject.toml`, `package.json` or the Gradle settings
 decide, and a private project is "not applicable".
 
@@ -1083,7 +1086,7 @@ branch and tag at the pushed commit is checked. `--ref` names the pushed refs
 instead, and is needed to see a remote name that differs from the local one.
 
 **Without the list** `--pushed`, `--commits`, `--strict` and any CI run fail. In a
-project classified as private that pushes nowhere in the `usestapel` organisation,
+project classified as private (no remote of the `usestapel` organisation),
 `--pushed` and `--commits` alone pass with a banner: the names belong there. A
 contributor who does not have it sets
 `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`, which lets the two hook modes pass with

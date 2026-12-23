@@ -101,8 +101,8 @@ checked. What that does to the EXIT CODE depends on where it runs:
 * ``--pushed`` and ``--commits`` (what hooks call), ``--strict``, ``--require-names``, and any
   run in CI: exit non-zero with ``EXP000``. A push that was not checked must
   not look like one that was.
-* ``--pushed`` and ``--commits`` in a project classified PRIVATE none of whose
-  remotes pushes to the ``usestapel`` organisation, outside CI and without the
+* ``--pushed`` and ``--commits`` in a project classified PRIVATE (see "Scope":
+  no remote of the ``usestapel`` organisation), outside CI and without the
   two flags: the banner, exit 0. The names belong there, so the missing list
   hid nothing. When git cannot name the remotes, it fails like the others.
 * A local run over the working tree: a banner on stderr, exit 0. A developer
@@ -160,9 +160,13 @@ A project is recognised, in this order, by:
    ``rootProject.name`` starts with ``stapel-``.
 
 Those are files, and an edit to one must not switch the check off. So a
-repository with ANY remote that pushes to the ``usestapel`` organisation is
-public whatever its files say, ``.stapel-visibility: private`` included; the
-files can only add to that.
+repository with ANY remote that fetches from or pushes to the ``usestapel``
+organisation is public whatever its files say, ``.stapel-visibility: private``
+included; the files can only add to that. The one exception is a private
+repository mirrored into the organisation: ``git config --local
+stapel.visibility private`` in that clone lets the files decide again. No commit
+can carry it, it does not make a public manifest private, every run says that it
+applies, and CI ignores it.
 
 A recognised project that is not public (a client fleet, a studio checkout)
 is where the names are SUPPOSED to be; the lint answers "not applicable"
@@ -218,7 +222,7 @@ import sys
 import tarfile
 import zipfile
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Optional
@@ -486,17 +490,19 @@ def _unmatchable(names: Optional[list[str]]) -> int:
     return sum(1 for n in _plain_names(names) if not normalise(n))
 
 
-def _org_remote(project: Path) -> Optional[bool]:
-    """Whether any remote pushes to the organisation; None when git cannot say."""
+def _org_remote(project: Path, *, fetch: bool = True) -> Optional[bool]:
+    """Whether any remote pushes to the organisation or, with *fetch*, fetches
+    from it; None when git cannot say."""
     remotes = _git(project, ["remote"])
     if remotes is None:
         return None
     for name in remotes.decode("utf-8", "surrogateescape").splitlines():
-        url = _git(project, ["remote", "get-url", "--push", "--all", name])
-        if url is None:
-            return None
-        if re.search(rb"(?i)[:/]usestapel/", url):
-            return True
+        for push in ([["--push"], []] if fetch else [["--push"]]):
+            url = _git(project, ["remote", "get-url", *push, "--all", name])
+            if url is None:
+                return None
+            if re.search(rb"(?i)[:/]usestapel/", url):
+                return True
     return False
 
 
@@ -514,7 +520,7 @@ def no_list_allowed(project: Path) -> bool:
         and not os.environ.get(LIST_ENV)
         and not os.environ.get(EXTRA_ENV)
         and names_state() == "missing"
-        and _org_remote(project) is False
+        and _org_remote(project, fetch=False) is False
     )
 
 
@@ -537,6 +543,7 @@ class Scope:
 
     kind: str          # PUBLIC | PRIVATE | UNRECOGNISED
     source: str        # the file that decided it, or "" when nothing did
+    note: str = ""     # what every run in this project must say
 
     @property
     def public(self) -> bool:
@@ -623,9 +630,23 @@ def classify(read, package_manifests: Iterable[str] = ()) -> Scope:
     return Scope(UNRECOGNISED, "")
 
 
+PRIVATE_BY_CONFIG = "scope: private by local git config stapel.visibility"
+
+
+def _private_by_config(project: Path) -> bool:
+    """The clone's own word that this is a private mirror. Only its config file
+    counts, without what it includes: a tracked file could be included."""
+    if _public_log():
+        return False
+    value = _git(project, ["config", "--local", "--no-includes", "--get", "stapel.visibility"])
+    return value is not None and value.strip() == b"private"
+
+
 def _widened(project: Path, scope: Scope) -> Scope:
     """The remote decides, the files only add: see "Scope"."""
     if not scope.public and _org_remote(project):
+        if _private_by_config(project):
+            return replace(scope, note=PRIVATE_BY_CONFIG)
         return Scope(PUBLIC, "a remote of the usestapel organisation")
     return scope
 
@@ -965,6 +986,8 @@ def lint_pushed(
         names = load_private_names()
     if scope is None:
         scope = tree_scope(project, local_sha)
+    if notes is not None and scope.note:
+        notes.append(scope.note)
     if not _plain_names(names):
         if notes is not None:
             notes.append(_empty_names_note())
@@ -1037,6 +1060,8 @@ def lint_project(
         names = load_private_names()
     if scope is None:
         scope = project_scope(project)
+    if notes is not None and scope.note:
+        notes.append(scope.note)
     if not _plain_names(names):
         if notes is not None:
             notes.append(_empty_names_note())
@@ -1313,7 +1338,7 @@ def _main(argv: Optional[list] = None) -> int:
             required = True
         elif push or args.commits:
             required = args.require_names or not no_list_allowed(project)
-            if scope.kind == PRIVATE and _org_remote(project) is False:
+            if scope.kind == PRIVATE and (scope.note or _org_remote(project) is False):
                 # the names belong in such a project; only an explicit demand fails
                 required = required and asked and not args.allow_empty
         else:
