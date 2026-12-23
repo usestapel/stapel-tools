@@ -239,7 +239,7 @@ class TestEmission:
     def test_selection_without_embeds_writes_no_embed_file(self, tmp_path):
         import stapel_tools._frontend_templates as F
 
-        modules = ["core", "billing", "gdpr"]
+        modules = ["core", "billing"]
         front = _create(tmp_path, modules=modules) / "frontend"
         assert not (front / "src" / "embeds.generated.tsx").exists()
         chrome = (front / "src" / "chrome.generated.tsx").read_text()

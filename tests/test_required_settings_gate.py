@@ -173,11 +173,17 @@ def test_a_module_that_declares_nothing_never_blocks(workspace):
 
 
 def test_generating_a_project_with_gdpr_and_no_config_fails_at_generation_time(
-    workspace, tmp_path
+    workspace, tmp_path, monkeypatch
 ):
+    # gdpr comes with auth, whose installed library declares an owner the map
+    # is derived from; the gate is what answers when nothing can be derived.
+    monkeypatch.setattr(
+        "stapel_tools._gdpr_owners.inject_derived_data_owners",
+        lambda module_config, modules: module_config,
+    )
     with pytest.raises(SystemExit) as exc:
         assemble_scaffold(
-            "deadonarrival", libs=["gdpr"], output_dir=tmp_path, verify=False
+            "deadonarrival", libs=["auth", "gdpr"], output_dir=tmp_path, verify=False
         )
     assert "DATA_OWNERS" in str(exc.value)
     assert not (tmp_path / "deadonarrival").exists(), (
@@ -187,7 +193,7 @@ def test_generating_a_project_with_gdpr_and_no_config_fails_at_generation_time(
 
 def test_generating_with_the_config_supplied_succeeds(workspace, tmp_path):
     result = assemble_scaffold(
-        "alive", libs=["gdpr"],
+        "alive", libs=["auth", "gdpr"],
         config={"gdpr": {
             "DATA_OWNERS": ["auth", "profile"],
             "DATA_OWNERS_VERSION": "2026-01-01.1",
