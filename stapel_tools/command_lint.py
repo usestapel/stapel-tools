@@ -60,6 +60,7 @@ are two command namespaces.
 
 What it cannot see
 ------------------
+* Whether a deferring alias really hands over: the declaration is trusted.
 * A package that is neither installed here nor checked out next to the project.
 * An app added to ``INSTALLED_APPS`` by code from a package the requirements do
   not name.
@@ -88,12 +89,13 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import os
 import re
 import sys
 import tomllib
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from importlib import metadata
 from itertools import combinations
 from pathlib import Path
@@ -208,31 +210,47 @@ def commands_under(
     return found
 
 
-def library_name(project: Path) -> Optional[str]:
-    """The import name of the stapel package this repository builds, or None."""
+def project_name(directory: Path) -> Optional[str]:
+    """The import name of the stapel package whose flat-layout checkout
+    *directory* is (by ``pyproject.toml``, never by the directory's name)."""
     try:
-        data = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+        data = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     name = data.get("project", {}).get("name")
     if not isinstance(name, str) or not adoption_lint.is_stapel_module(name):
         return None
     # Flat layout: the repository root IS the package.
-    if not (project / "__init__.py").is_file():
+    if not (directory / "__init__.py").is_file():
         return None
     return adoption_lint.canon_dist(name)
 
 
-def package_dir(pkg: str, search_roots: list[Path]) -> Optional[Path]:
-    """The installed package, else a sibling ``stapel-<mod>`` checkout."""
-    located = adoption_lint.locate_module_dir(pkg, search_roots)
-    if located is not None:
-        return located
+def checkouts(search_roots: list[Path]) -> dict[str, Path]:
+    """One checkout per stapel package found under the roots. A second copy of
+    a package (a review worktree) is the same package, not a second one."""
+    found: dict[str, Path] = {}
     for root in search_roots:
-        cand = root / pkg.replace("_", "-")
-        if cand.is_dir():
-            return cand
-    return None
+        # The directory named after the package wins over its copies.
+        for cand in sorted(
+            root.glob("stapel-*"),
+            key=lambda c: (adoption_lint.canon_dist(c.name) != project_name(c), c.name),
+        ):
+            name = project_name(cand)
+            if name:
+                found.setdefault(name, cand)
+    return found
+
+
+def package_dir(pkg: str, search_roots: list[Path]) -> Optional[Path]:
+    """The installed package, else its checkout under a root."""
+    try:
+        spec = importlib.util.find_spec(pkg)
+    except (ImportError, ValueError):
+        spec = None
+    if spec is not None and spec.submodule_search_locations:
+        return Path(list(spec.submodule_search_locations)[0])
+    return checkouts(search_roots).get(pkg)
 
 
 def visible_packages(search_roots: list[Path]) -> set[str]:
@@ -241,10 +259,7 @@ def visible_packages(search_roots: list[Path]) -> set[str]:
         adoption_lint.canon_dist(dist.metadata["Name"] or "")
         for dist in metadata.distributions()
     }
-    for root in search_roots:
-        for cand in sorted(root.glob("stapel-*")):
-            if (cand / "__init__.py").is_file():
-                names.add(adoption_lint.canon_dist(cand.name))
+    names.update(checkouts(search_roots))
     return {n for n in names if adoption_lint.is_stapel_module(n)}
 
 
@@ -301,6 +316,36 @@ def service_roots(project: Path) -> list[Path]:
         if "manage.py" in filenames:
             roots.append(Path(dirpath))
     return roots
+
+
+# ---------------------------------------------------------------------------
+# what a run saw
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Coverage:
+    """What a run actually compared, so a zero can be told from "saw nothing"."""
+
+    packages: set[str] = field(default_factory=set)
+    package_commands: set[Path] = field(default_factory=set)
+    host_commands: set[Path] = field(default_factory=set)
+    #: why the comparison is empty or partial
+    gaps: list[str] = field(default_factory=list)
+    #: True when there was nothing to compare against
+    blind: bool = False
+
+    def add(self, packages: Iterable[str], commands: list[Command],
+            search_roots: list[Path]) -> None:
+        self.packages.update(p for p in packages if package_dir(p, search_roots))
+        self.package_commands.update(c.path for c in commands)
+
+    def summary(self) -> str:
+        return (
+            f"compared {len(self.package_commands)} commands from "
+            f"{len(self.packages)} stapel packages and "
+            f"{len(self.host_commands)} host commands"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -362,26 +407,39 @@ def lint_project(
     search_roots: Optional[list[Path]] = None,
     fleet: bool = False,
     notes: Optional[list[str]] = None,
+    coverage: Optional[Coverage] = None,
 ) -> list[Finding]:
     project = project.resolve()
     if search_roots is None:
         search_roots = [project.parent]
+    if coverage is None:
+        coverage = Coverage()
     pairs: list[tuple[str, Command, Command]] = []
-    own = library_name(project)
+    own = project_name(project)
 
     if fleet:
-        packages = visible_packages(search_roots)
-        commands = package_commands(packages - {own}, search_roots)
+        packages = visible_packages(search_roots) - {own}
+        commands = package_commands(packages, search_roots)
+        coverage.add(packages, commands, search_roots)
         if own:
-            commands = commands_under(project, package=own) + commands
+            mine = commands_under(project, package=own)
+            commands = mine + commands
+            coverage.packages.add(own)
+            coverage.package_commands.update(c.path for c in mine)
         pairs.extend(_between_packages(commands))
-        if notes is not None:
-            notes.append(f"compared {len(packages | ({own} if own else set()))} stapel packages")
+        if not coverage.packages:
+            coverage.blind = True
+            coverage.gaps.append("no stapel package is installed or checked out here")
     elif own:
         mine = commands_under(project, package=own)
-        others = package_commands(visible_packages(search_roots) - {own}, search_roots)
-        if mine and not others and notes is not None:
-            notes.append("no other stapel package visible here — nothing to compare with")
+        packages = visible_packages(search_roots) - {own}
+        others = package_commands(packages, search_roots)
+        coverage.add(packages, others, search_roots)
+        if not coverage.packages:
+            coverage.blind = True
+            coverage.gaps.append("no other stapel package is installed or checked out here")
+        coverage.packages.add(own)
+        coverage.package_commands.update(c.path for c in mine)
         by_name: dict[str, list[Command]] = {}
         for command in others:
             by_name.setdefault(command.name, []).append(command)
@@ -396,14 +454,18 @@ def lint_project(
         everywhere = installed_by(project, search_roots)
         foreign = frozenset(everywhere | visible_packages(search_roots))
         host = commands_under(project, skip=foreign)
+        coverage.host_commands.update(c.path for c in host)
         # Code outside every service directory is shared by all of them.
         services = roots or [project]
         shared = [c for c in host if not any(c.path.is_relative_to(r) for r in services)]
+        named: set[str] = set()
         for service in services:
             packages = installed_by(service, search_roots)
             if service != project:
                 packages |= installed_by_shared(project, services, search_roots)
+            named |= packages
             library = package_commands(packages, search_roots)
+            coverage.add(packages, library, search_roots)
             pairs.extend(_between_packages(library))
             by_name = {}
             for command in library:
@@ -415,10 +477,17 @@ def lint_project(
                 for other in by_name.get(command.name, [])
                 if not other.alias_of
             )
-        if notes is not None:
-            for pkg in sorted(everywhere):
-                if package_dir(pkg, search_roots) is None:
-                    notes.append(f"{pkg} is not installed or checked out — not compared")
+        for pkg in sorted(named - coverage.packages):
+            coverage.gaps.append(f"{pkg} is not installed or checked out: not compared")
+        if not named:
+            coverage.gaps.append(
+                "no stapel package found in requirements*.txt or INSTALLED_APPS"
+            )
+        coverage.blind = not coverage.packages
+
+    if notes is not None:
+        notes.append(coverage.summary())
+        notes.extend(coverage.gaps)
 
     findings: list[Finding] = []
     seen: set[tuple[str, Path, Path]] = set()
@@ -489,9 +558,11 @@ def main(argv: Optional[list] = None) -> int:
 
     search_roots = [project.resolve().parent] + [Path(w).resolve() for w in args.workspace]
     notes: list[str] = []
+    coverage = Coverage()
     findings = lint_project(
-        project, search_roots=search_roots, fleet=args.fleet, notes=notes
+        project, search_roots=search_roots, fleet=args.fleet, coverage=coverage
     )
+    notes = [coverage.summary(), *coverage.gaps]
 
     if args.json:
         print(json.dumps(
@@ -501,16 +572,24 @@ def main(argv: Optional[list] = None) -> int:
                 "warnings": len(findings),
                 "findings": [asdict(f) for f in findings],
                 "notes": notes,
+                "compared": {
+                    "package_commands": len(coverage.package_commands),
+                    "packages": len(coverage.packages),
+                    "host_commands": len(coverage.host_commands),
+                    "nothing_to_compare": coverage.blind,
+                },
             },
             indent=2, sort_keys=True,
         ))
     else:
-        for note in notes:
-            print(note, file=sys.stderr)
+        for gap in coverage.gaps:
+            print(gap, file=sys.stderr)
         for finding in findings:
             print(finding)
-        if not findings:
-            print("stapel-command-lint: clean")
+        verdict = f"{len(findings)} warning(s)" if findings else (
+            "nothing to compare against" if coverage.blind else "no collision"
+        )
+        print(f"stapel-command-lint: {coverage.summary()}: {verdict}")
     return 1 if args.strict and findings else 0
 
 

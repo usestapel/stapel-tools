@@ -1,7 +1,9 @@
 """CMD001/CMD002: one management command name shipped by two apps."""
 from __future__ import annotations
 
+import importlib.util
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -258,5 +260,78 @@ def test_cli_warns_without_blocking_and_strict_blocks(tmp_path, capsys):
 def test_installed_stapel_packages_share_no_command_name(tmp_path):
     project = tmp_path / "empty"
     project.mkdir()
-    findings = command_lint.lint_project(project, search_roots=[tmp_path], fleet=True)
+    coverage = command_lint.Coverage()
+    findings = command_lint.lint_project(
+        project, search_roots=[tmp_path], fleet=True, coverage=coverage
+    )
+    assert coverage.package_commands, "saw no command at all, so proved nothing"
     assert findings == [], "\n".join(str(f) for f in findings)
+
+
+# -- a zero is told apart from "saw nothing" ----------------------------------
+
+
+def test_the_cli_says_what_it_compared(tmp_path, capsys):
+    _library(tmp_path, "zzalpha", "zzalpha_sweep")
+    project = _host(tmp_path, "zzalpha")
+    _command(project / "shop", "restock")
+
+    assert command_lint.main([str(project)]) == 0
+    assert (
+        "compared 1 commands from 1 stapel packages and 1 host commands: no collision"
+        in capsys.readouterr().out
+    )
+
+
+@pytest.mark.parametrize(
+    "packages, reason",
+    [
+        ((), "no stapel package found in requirements*.txt or INSTALLED_APPS"),
+        (("zznowhere",), "stapel_zznowhere is not installed or checked out"),
+    ],
+)
+def test_nothing_to_compare_is_said_not_called_clean(tmp_path, capsys, packages, reason):
+    project = _host(tmp_path, *packages)
+    _command(project / "shop", "restock")
+
+    command_lint.main([str(project)])
+    captured = capsys.readouterr()
+    assert "0 stapel packages and 1 host commands: nothing to compare against" in captured.out
+    assert reason in captured.err
+    assert "no collision" not in captured.out
+
+
+# -- package identity ---------------------------------------------------------
+
+
+def test_a_second_copy_of_a_library_is_not_a_second_library(tmp_path):
+    repo = _library(tmp_path, "zzalpha", "sweep")
+    copy = tmp_path / "stapel-zzalpha-review"
+    shutil.copytree(repo, copy)
+    _library(tmp_path, "zzbeta", "other")
+
+    assert command_lint.lint_project(repo) == []
+    assert command_lint.lint_project(copy) == []
+    assert command_lint.lint_project(tmp_path / "stapel-zzbeta") == []
+    assert command_lint.lint_project(_host(tmp_path), fleet=True) == []
+
+
+# -- the real stapel-workspaces layout ----------------------------------------
+
+
+@pytest.mark.parametrize("side, rules", [("before", ["CMD002"]), ("after", [])])
+def test_workspaces_layout_before_and_after_the_rename(tmp_path, monkeypatch, side, rules):
+    """The command files of stapel-workspaces as they were (the library owns
+    ``provision_space``) and as they are (canonical name plus deferring alias)."""
+    source = Path(__file__).parent / "fixtures" / "command_lint" / side
+    shutil.copytree(source / "stapel-workspaces", tmp_path / "stapel-workspaces")
+    # Read the fixture, not whatever release this environment has installed.
+    real_find_spec = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util, "find_spec",
+        lambda name, *a: None if name == "stapel_workspaces" else real_find_spec(name, *a),
+    )
+    project = _host(tmp_path, "workspaces")
+    _command(project / "shop", "provision_space")
+
+    assert _rules(command_lint.lint_project(project)) == rules

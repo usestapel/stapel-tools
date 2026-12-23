@@ -922,7 +922,8 @@ commands and the two apps. Library commands carry a module prefix
 The check is static: Django's registry is keyed by name, so the losing command
 is already gone from it. A project "installs" its `requirements*.txt` pins,
 the `stapel_*` entries of `INSTALLED_APPS` and the members of an installed
-composite; a package neither installed nor checked out nearby is not compared.
+composite. A package is identified by its `pyproject.toml` name, so a second
+checkout of one library is not a second library.
 
 A library keeping an old command name as an alias that hands over to any other
 app's command declares it in that file, and is then not reported:
@@ -932,6 +933,14 @@ __stapel_defers_to_host__ = "billing_grant_credits"  # the canonical command
 ```
 
 The declaration counts only when that other-named command ships beside it.
+
+Every run states what it compared (`compared N commands from M stapel packages
+and K host commands`); with nothing to compare against it says so.
+
+What it cannot see: the alias declaration is trusted (the linter does not
+execute the hand-over, the library's tests must); a package neither installed
+nor checked out nearby; an app added to `INSTALLED_APPS` by code; collisions
+with third-party commands or between two host apps; app order.
 
 A deliberate override says `# noqa: CMD002 - <why>` on the `class Command`
 line (or the line importing `Command`). Composed into `stapel-verify`
