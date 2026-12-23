@@ -15,7 +15,12 @@ four gaps on one path, each invisible alone:
 * the list was mounted bare: no uploader, no way into a recording.
 """
 import re
+from types import SimpleNamespace
+from unittest import mock
 
+import pytest
+
+from stapel_tools._boot_templates import BOOTSTRAP_LIB_SH
 from stapel_tools.create_project import STAPEL_LIBS, create_project
 
 
@@ -61,7 +66,7 @@ def test_internal_recordings_stand_is_wired_end_to_end(tmp_path):
     assert re.search(r"apt-get install [^\n]* ffmpeg ", dockerfile)
 
     lib = (proj / "scripts" / "bootstrap_lib.sh").read_text()
-    assert "DJANGO_SUPERUSER_EMAIL" in lib and "save(update_fields=['email'])" in lib
+    assert "DJANGO_SUPERUSER_EMAIL" in lib and "save(update_fields=['email'] + v)" in lib
 
 
 def test_a_public_project_names_no_instance_workspace(tmp_path):
@@ -91,3 +96,26 @@ def test_the_recordings_page_without_workspaces_imports_none():
     src = F.render_recordings_page_tsx(("recordings",))
     assert "workspaces-react" not in src and "workspaceId" not in src
     assert "<RecordingUploader" in src
+
+
+@pytest.mark.parametrize("fields,saved", [
+    (["email", "is_email_verified"], ["email", "is_email_verified"]),
+    (["email"], ["email"]),
+])
+def test_the_bootstrap_email_is_saved_with_its_verified_flag(monkeypatch, fields, saved):
+    """The e-mail line of bootstrap_lib.sh, run against a user model with and
+    without the flag."""
+    line = next(ln for ln in BOOTSTRAP_LIB_SH.splitlines() if "manage.py shell -c" in ln)
+    code = line.split('shell -c "', 1)[1].split('" ||', 1)[0]
+    user = mock.Mock(email="", pk=1)
+    model = mock.Mock(USERNAME_FIELD="username")
+    model._meta.concrete_fields = [SimpleNamespace(name=name) for name in fields]
+    model.objects.filter.return_value.first.return_value = user
+    model.objects.filter.return_value.exclude.return_value.exists.return_value = False
+    monkeypatch.setattr("django.contrib.auth.get_user_model", lambda: model)
+    monkeypatch.setenv("DJANGO_SUPERUSER_USERNAME", "admin")
+    monkeypatch.setenv("DJANGO_SUPERUSER_EMAIL", "a@x.dev")
+    exec(code, {})  # noqa: S102
+    assert user.email == "a@x.dev"
+    user.save.assert_called_once_with(update_fields=saved)
+    assert (user.is_email_verified is True) == ("is_email_verified" in fields)

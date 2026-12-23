@@ -477,7 +477,12 @@ class Command(BaseCommand):
                 self.stderr.write(f"moderation-lead: {email} belongs to another account; email not set")
             else:
                 user.email = email
-                user.save(update_fields=["email"])
+                fields = ["email"]
+                # The operator who sets the bootstrap admin address asserts it.
+                if any(f.name == "is_email_verified" for f in User._meta.concrete_fields):
+                    user.is_email_verified = True
+                    fields.append("is_email_verified")
+                user.save(update_fields=fields)
         from stapel_auth.staff_roles import assign_staff_role
 
         _assignment, created = assign_staff_role(user, ROLE)

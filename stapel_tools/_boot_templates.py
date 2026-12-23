@@ -89,9 +89,10 @@ ensure_superuser() {
     # env, and the stapel user model requires no email (phone-only projects),
     # so DJANGO_SUPERUSER_EMAIL was dropped and the SPA's email sign-in could
     # not reach the admin. Set it when the admin has none and nobody else
-    # holds the address. get_user_model + email only: no schema to go stale.
+    # holds the address. The operator who sets DJANGO_SUPERUSER_EMAIL asserts
+    # it, so it is saved as verified where the user model has that field.
     if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ]; then
-        python manage.py shell -c "import os; from django.contrib.auth import get_user_model; U = get_user_model(); e = os.environ['DJANGO_SUPERUSER_EMAIL']; u = U.objects.filter(**{U.USERNAME_FIELD: os.environ['DJANGO_SUPERUSER_USERNAME']}).first(); free = u is not None and not U.objects.filter(email__iexact=e).exclude(pk=u.pk).exists(); (free and not u.email) and (setattr(u, 'email', e) or u.save(update_fields=['email']))" ||
+        python manage.py shell -c "import os; from django.contrib.auth import get_user_model; U = get_user_model(); e = os.environ['DJANGO_SUPERUSER_EMAIL']; u = U.objects.filter(**{U.USERNAME_FIELD: os.environ['DJANGO_SUPERUSER_USERNAME']}).first(); free = u is not None and not U.objects.filter(email__iexact=e).exclude(pk=u.pk).exists(); v = [f.name for f in U._meta.concrete_fields if f.name == 'is_email_verified']; (free and not u.email) and ([setattr(u, 'email', e)] + [setattr(u, n, True) for n in v]) and u.save(update_fields=['email'] + v)" ||
             echo "[bootstrap] could not set the superuser email"
     fi
     return 0
