@@ -13,18 +13,61 @@ a reminder.
 
 Rules
 -----
-EXP001  (error) a private name appears in a tracked text file of a PUBLIC
-        project (see "Scope" for how a project is recognised). Matching is case-insensitive substring over the
-        names in the private list, so a domain (``client.example``), a repo
-        (``client-fleet``) and a bare word are all one entry: ``client``.
+EXP001  (error) a private name appears in a file of a PUBLIC project, or in
+        a file's NAME or path (see "Scope" for how a project is recognised).
 EXP002  (error) a private name appears in the message of a commit that is
-        not yet on any remote — ``--commits`` only; the local pre-push hook
-        passes it. A published commit message cannot be un-published without
-        rewriting history, which is why this runs BEFORE the push.
-EXP000  (error, CI-default) the private-names list resolved to zero names —
-        the run above checked nothing, and a green EXP001/EXP002 out of zero
-        names is not a pass, it is an unconfigured gate. See "The list"
-        below for when this fires.
+        not yet on any remote — ``--commits``; with ``--pushed``, in the
+        message of a commit or an annotated tag being pushed. A published
+        message cannot be un-published without rewriting history, which is
+        why this runs BEFORE the push.
+EXP003  (error, ``--strict``) the directory is not recognised as a project.
+EXP004  (error) a private name appears in the name of a branch or a tag
+        being pushed — ``--pushed`` only, see "Modes".
+EXP000  (error) the private-names list resolved to zero names, or holds an
+        entry nothing can match — the run checked nothing, and a green run
+        out of zero names is not a pass, it is an unconfigured gate. See
+        "The list" for when this fires.
+
+What is matched
+---------------
+Text and names are reduced to one form before they are compared
+(``stapel_tools.private_names``), so an entry is found whatever its case,
+with separators inside it (space, hyphen, underscore, dot, line break), with
+accents, full-width letters or zero-width characters, with Latin, Cyrillic
+and Greek letters that look alike swapped in either direction, and behind
+``\\uXXXX``, URL (``%20``) and HTML-entity escapes. A listed bare word covers
+its domain (``client.example``) and its repositories (``client-fleet``).
+
+NOT caught, so list the spelling as an entry of its own: transliterations
+into another alphabet, two-word names written differently (abbreviated,
+reordered). Not caught at all: ``\\xNN`` escapes, double URL-encoding,
+base64, digits written for letters, commit author names and addresses.
+
+What is scanned
+---------------
+Every file is read whole, however large; there is no size limit. Binary
+files are skipped by rule: a suffix from a fixed list (images, fonts,
+archives, compiled code, ``.mo``) or a NUL byte in the first 8192 bytes of a
+file that is not UTF-16. Text that is not valid UTF-8 is scanned with the
+undecodable bytes replaced. Directories of installed or built files
+(``node_modules``, ``.venv``, ``dist``, ``build`` ...) are not opened. File
+names are checked for all of these except, in the working tree, files inside
+those directories. The summary line counts what was skipped.
+
+What a finding prints
+---------------------
+Never the name, the line, or anything that could contain them, because the
+output ends in logs that are themselves public. A finding is a location, the
+kind of object, and the hash of the list entry. A path, branch or tag that
+itself holds a name is printed as a hash.
+
+* The entry hash is the first 8 hex digits of the SHA-256 of the entry in its
+  compared form. It is a pointer, not a secret: whoever guesses the name can
+  confirm the guess, so keep it out of public issues.
+* ``--local-detail`` adds the entry's position in the list and the matched
+  line, for a person at a terminal. It is refused when ``CI`` is set.
+* In CI (``CI`` or ``GITHUB_ACTIONS`` set) the output is one verdict line
+  with counts: no locations and no hashes. Run the lint locally to see them.
 
 The list
 --------
@@ -37,36 +80,53 @@ dictionary word in another language, an option code from a public dataset
 occurrence on the line sits inside an excepted token, and the exception lives
 in the same owner-held file, never in a repository.
 
-With no list — the file absent, or present and empty — the lint always
-prints a one-line note (``checked 0 private names ... — nothing verified``)
-and reports zero EXP001/EXP002 findings, because there is nothing to check
-them against. What happens to the EXIT CODE from that state depends on
-where it runs, because "zero names checked" and "zero names found" look
-identical on a terminal, and a CI runner silently missing its secret must
-not read as a clean bill of health the way a developer's empty scratch list
-does:
+``$STAPEL_PRIVATE_NAMES_EXTRA_FILE`` may name a second list, in the same
+format, of spelling variants. Set but missing, unreadable or empty, it fails
+every run (EXP000).
 
-* Locally (no ``CI``/``GITHUB_ACTIONS``): exit 0. A developer without the
-  owner's list is not blocked from using the rest of the tool.
-* In CI (``CI=true`` or ``GITHUB_ACTIONS=true``): exit non-zero with
-  ``EXP000`` by default. A CI runner missing ``STAPEL_PRIVATE_NAMES`` was,
-  until this rule existed, the exact scenario that made the gate check zero
-  names and report success — every OSS repo, every run, forever green,
-  verifying nothing.
-* ``--require-names`` forces the CI behaviour even outside CI (to exercise
-  the gate locally, or from a script that sets neither env var).
-* ``--allow-empty`` forces the local behaviour even inside CI — an explicit,
-  visible opt-out, never the default.
-* ``--strict`` (what the generated pre-push hook passes) implies
-  ``--require-names`` and adds EXP003. A new machine without the owner's list
-  once pushed a release through a hook that had checked zero names; the hook
-  is where that must stop.
+With no list — the file absent, unreadable, or without a name — nothing can be
+checked. What that does to the EXIT CODE depends on where it runs:
 
-The empty state is announced as a banner on stderr naming the path that was
-read and why it yielded nothing (missing, unreadable, empty, or exceptions
-only), never as a one-liner that scrolls past.
+* ``--pushed`` and ``--commits`` (what hooks call), ``--strict``, ``--require-names``, and any
+  run in CI: exit non-zero with ``EXP000``. A push that was not checked must
+  not look like one that was.
+* A local run over the working tree: a banner on stderr, exit 0. A developer
+  without the owner's list is not blocked from using the rest of the tool.
+* ``--allow-empty`` forces the local behaviour — an explicit, visible opt-out
+  that a workflow or a person passes, never the default. It does nothing in
+  the two hook modes, which have the opt-out below.
 
-The owner's machine, where every push originates, has the file.
+A contributor who does not have the list cannot change what a hook passes, so
+hook mode has one opt-out: ``STAPEL_EXPOSURE_LINT_NO_LIST=contributor``. It
+prints the banner and exits 0. It is ignored
+
+* when a list is there: the names are checked as usual;
+* when ``$STAPEL_PRIVATE_NAMES_FILE`` is set, or the default file exists but
+  cannot be used: that is a broken setup, not an absent list;
+* in CI, and with ``--require-names``;
+* when ``origin`` pushes to the ``usestapel`` organisation. A contributor
+  pushes to a fork; whoever pushes to the real repository needs the list.
+
+So the variable cannot let a name into our own repositories from a clone of
+them, and a fork's changes are checked in CI and by the maintainer's push.
+
+Checking the list itself
+------------------------
+A green run proves only that nothing LISTED was found. ``--selftest FILE``
+turns that round: FILE names places known to hold a private name, and the run
+fails unless the current list and engine flag every one of them. One per line,
+``#`` comments allowed::
+
+    ../old-notes/2024.md                 # a file, a directory or a .whl/.zip/.tar.gz/.tgz
+    stapel-thing@1.2.3                   # tag v1.2.3 of the sibling checkout
+    @stapel/thing-react@0.4.0            # that package at its tag in stapel-react
+
+Paths are relative to FILE; sibling checkouts are looked for in
+``$SIBLING_ROOT`` (default: the parent of the project directory). A fixture
+that cannot be read is a failure, and so is a FILE without fixtures. Such a
+file says where the names are, so it is as private as the list: keep it next to
+it (``~/.stapel/exposure-selftest``), never in a repository. Results are
+printed by line number of FILE.
 
 Scope
 -----
@@ -109,6 +169,12 @@ Modes
     fail the other's push, because the hook scanned ``.`` — a pre-push hook
     judges the commits being pushed, never the working tree.
 
+    For a new ref (no ``--remote``) the ref's NAME is checked too (EXP004).
+    The hook's command line does not carry it, so every local branch and tag
+    pointing at ``LOCAL_SHA`` is checked; ``--ref NAME`` (repeatable) names
+    the refs instead, and is the only way to see a remote name that differs
+    from the local one (``git push origin local:other``).
+
 Every run also prints a NOTE (never a finding, never an exit code) when THIS
 checkout's own ``.githooks/pre-push`` still hands the tool a directory. A note
 rather than a rule because on the day it shipped 38 of the fleet's 39
@@ -118,17 +184,27 @@ would have taught one thing only: ``--no-verify``.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import zipfile
+from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Optional
 
+from .private_names import EXTRA_ENV, Names, normalise
+
 DEFAULT_LIST = Path.home() / ".stapel" / "private-names"
 LIST_ENV = "STAPEL_PRIVATE_NAMES_FILE"
+#: Set to "contributor", lets hook mode pass without a list. See "The list".
+NO_LIST_ENV = "STAPEL_EXPOSURE_LINT_NO_LIST"
 
 # A gate whose input is "whatever the environment handed it" must not read as
 # green when that input is empty. CI unset the secret (STAPEL_PRIVATE_NAMES,
@@ -137,19 +213,22 @@ LIST_ENV = "STAPEL_PRIVATE_NAMES_FILE"
 _CI_ENV_VARS = ("CI", "GITHUB_ACTIONS")
 
 
-def _ci_active() -> bool:
-    return any(os.environ.get(v) == "true" for v in _CI_ENV_VARS)
+def _public_log() -> bool:
+    """Whether what is printed may be read by anybody: any CI at all."""
+    return any(os.environ.get(v) for v in _CI_ENV_VARS)
 
 
 def names_state(path: Optional[Path] = None) -> str:
     """Why the list resolved to zero names: missing | unreadable | empty |
-    exceptions-only. Only meaningful when it did."""
+    exceptions-only | variants-unusable. Only meaningful when it did."""
+    if path is None and _extra_unusable():
+        return "variants-unusable"
     path = path or list_path()
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return "missing"
-    except OSError:
+    except (OSError, UnicodeError):
         return "unreadable"
     lines = [ln.split("#", 1)[0].strip() for ln in text.splitlines()]
     lines = [ln for ln in lines if ln]
@@ -171,6 +250,8 @@ def _empty_names_note() -> str:
         "unreadable": "the file cannot be read",
         "empty": "the file holds no names",
         "exceptions-only": "the file holds only !exceptions, no names",
+        "variants-unusable": f"the list of variants (${EXTRA_ENV}) is missing, "
+                             "unreadable or empty",
     }[state]
     bar = "!" * 72
     return (
@@ -179,7 +260,7 @@ def _empty_names_note() -> str:
         f"  list: {where}\n"
         f"  why:  {why}\n"
         f"  A green run from here proves nothing. Restore the owner's list\n"
-        f"  (one name per line) before pushing; --strict refuses (EXP000).\n"
+        f"  (one name per line) before pushing; a push refuses (EXP000).\n"
         f"{bar}"
     )
 
@@ -195,8 +276,26 @@ _SKIP_DIRS = frozenset({
 _SKIP_SUFFIXES = frozenset({
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2",
     ".ttf", ".otf", ".pdf", ".zip", ".gz", ".whl", ".pyc", ".so", ".dylib",
-    ".mo", ".lock",
+    ".mo",
 })
+_BINARY_PROBE = 8192
+
+
+def _text_of(raw: bytes) -> Optional[str]:
+    """The text of a file, or None for a binary one (see "What is scanned")."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    if b"\0" in raw[:_BINARY_PROBE]:
+        return None
+    return raw.decode("utf-8", "replace")
+
+
+def _binary_name(path: str) -> bool:
+    return Path(path).suffix.lower() in _SKIP_SUFFIXES
+
+
+class ScanError(RuntimeError):
+    """The input could not be read, so there is no verdict."""
 
 
 @dataclass
@@ -206,6 +305,8 @@ class Finding:
     rule: str
     message: str
     level: str = "error"
+    kind: str = ""
+    entry: str = ""
 
     def __str__(self) -> str:
         tag = self.rule if self.level == "error" else f"{self.rule} warning"
@@ -215,7 +316,104 @@ class Finding:
         return {
             "path": self.path, "line": self.line, "rule": self.rule,
             "message": self.message, "level": self.level,
+            "kind": self.kind, "entry": self.entry,
         }
+
+
+FILE_CONTENT = "file content"
+FILE_NAME = "file name"
+COMMIT_MESSAGE = "commit message"
+TAG_MESSAGE = "tag message"
+REF_NAME = "branch or tag name"
+
+_ADVICE = {
+    FILE_CONTENT: "say 'a client' or 'a client fleet' instead (generated? fix "
+                  "the source and regenerate)",
+    FILE_NAME: "rename the file",
+    COMMIT_MESSAGE: "reword it before the push (git commit --amend / rebase)",
+    TAG_MESSAGE: "recreate the tag with another message before the push",
+    REF_NAME: "a local branch or tag at the pushed commit; rename it before "
+              "the push, or name the pushed ref with --ref",
+}
+
+
+def _digest(text: str, length: int) -> str:
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:length]
+
+
+def entry_hash(entry: str) -> str:
+    """The printed pointer to a list entry; case and punctuation do not change it."""
+    return _digest(normalise(entry), 8)
+
+
+@lru_cache(maxsize=8)
+def _matcher(names: tuple[str, ...]) -> Names:
+    plain, exceptions = _split_names(list(names))
+    return Names(plain, sorted(exceptions))
+
+
+class Scan:
+    """One run: the names, what was read, and what was found.
+
+    ``details`` holds the matched text and is filled only for
+    ``--local-detail``; it is not part of a :class:`Finding`, which other tools
+    print and serialise."""
+
+    def __init__(self, names: list[str], *, detail: bool = False) -> None:
+        self.names = _matcher(tuple(names))
+        self.detail = detail
+        self.details: list[str] = []
+        self.findings: list[Finding] = []
+        self.counts: Counter = Counter()
+
+    def _add(self, rule: str, kind: str, where: str, line: int, entry: int, text: str) -> None:
+        digest = entry_hash(self.names.entries[entry])
+        self.findings.append(Finding(
+            where, line, rule,
+            f"private name (list entry {digest}) in a {kind} — {_ADVICE[kind]}",
+            kind=kind, entry=digest,
+        ))
+        if self.detail:
+            self.details.append(f"entry {entry + 1} of the list: {text.strip()!r}")
+
+    def text(self, rule: str, kind: str, where: str, text: str) -> None:
+        """Check a text; ``where`` must already be safe to print."""
+        found = self.names.find(text)
+        lines = text.splitlines() if found and self.detail else []
+        for line, entry in found:
+            self._add(rule, kind, where, line, entry, lines[line - 1] if lines else "")
+
+    def label(self, rule: str, kind: str, label: str) -> str:
+        """Check a path or a ref name; return it in a form safe to print."""
+        found = self.names.find(label)
+        if not found:
+            return label
+        masked = f"<{kind} {_digest(label, 12)}>"
+        self._add(rule, kind, masked, 0, found[0][1], label)
+        return masked
+
+    def file(self, path: str, raw: Optional[bytes]) -> None:
+        """Check one file: its relative path and, unless binary, its content."""
+        where = self.label("EXP001", FILE_NAME, path)
+        text = None if raw is None else _text_of(raw)
+        if text is None:
+            self.counts["binary"] += 1
+            return
+        self.counts["files"] += 1
+        self.text("EXP001", FILE_CONTENT, where, text)
+
+
+def without_locations(findings: Iterable[Finding]) -> list[Finding]:
+    """The findings as a public log may show them: one per rule and kind."""
+    findings = list(findings)
+    out = [f for f in findings if not f.kind]
+    for (rule, kind), n in sorted(Counter((f.rule, f.kind) for f in findings if f.kind).items()):
+        out.append(Finding(
+            "<withheld>", 0, rule,
+            f"{n} private name(s) in: {kind} — run stapel-exposure-lint locally for "
+            "the locations", kind=kind,
+        ))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -228,19 +426,56 @@ def list_path() -> Path:
     return Path(override).expanduser() if override else DEFAULT_LIST
 
 
-def load_private_names(path: Optional[Path] = None) -> Optional[list[str]]:
-    """The names, lower-cased and de-duplicated; None when there is no list."""
-    path = path or list_path()
+def _read_list(path: Path) -> Optional[list[str]]:
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeError):
         return None
-    names: list[str] = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip().lower()
-        if line and line not in names:
-            names.append(line)
-    return names
+    lines = (raw.split("#", 1)[0].strip().lower() for raw in text.splitlines())
+    return list(dict.fromkeys(line for line in lines if line))
+
+
+def _extra_unusable() -> bool:
+    extra = os.environ.get(EXTRA_ENV)
+    return bool(extra) and not _plain_names(_read_list(Path(extra).expanduser()))
+
+
+def load_private_names(path: Optional[Path] = None) -> Optional[list[str]]:
+    """The names, lower-cased and de-duplicated; None when there is no list.
+
+    Without *path*: the configured list plus the list of variants, and None as
+    well when a configured list of variants cannot be used."""
+    if path is not None:
+        return _read_list(path)
+    names = _read_list(list_path())
+    extra = os.environ.get(EXTRA_ENV)
+    if not extra or names is None:
+        return names
+    if _extra_unusable():
+        return None
+    return list(dict.fromkeys([*names, *(_read_list(Path(extra).expanduser()) or ())]))
+
+
+def _unmatchable(names: Optional[list[str]]) -> int:
+    """Entries without a letter or a digit: the engine could never find them."""
+    return sum(1 for n in _plain_names(names) if not normalise(n))
+
+
+def _pushes_to_the_org(project: Path) -> bool:
+    url = _git(project, ["remote", "get-url", "--push", "--all", "origin"]) or b""
+    return re.search(rb"(?i)[:/]usestapel/", url) is not None
+
+
+def no_list_allowed(project: Path) -> bool:
+    """Whether the contributor opt-out applies here. See "The list"."""
+    return (
+        os.environ.get(NO_LIST_ENV) == "contributor"
+        and not _public_log()
+        and not os.environ.get(LIST_ENV)
+        and not os.environ.get(EXTRA_ENV)
+        and names_state() == "missing"
+        and not _pushes_to_the_org(project)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -380,9 +615,11 @@ def is_public_project(project: Path) -> bool:
 
 def scope_note(scope: Scope) -> Optional[str]:
     """The note a non-public scope prints; None for a public one."""
+    # a workspace package's directory may be named after the client
+    source = "packages/*/package.json" if scope.source.startswith("packages/") else scope.source
     if scope.kind == PRIVATE:
         return (
-            f"stapel-exposure-lint: not a public stapel project ({scope.source}) "
+            f"stapel-exposure-lint: not a public stapel project ({source}) "
             "— not applicable"
         )
     if scope.kind == UNRECOGNISED:
@@ -401,17 +638,12 @@ def scope_note(scope: Scope) -> Optional[str]:
 # ---------------------------------------------------------------------------
 
 
-def _walk_text(root: Path) -> Iterable[Path]:
+def _walk(root: Path, scan: Scan) -> Iterable[Path]:
     for dirpath, dirnames, filenames in os.walk(root):
+        scan.counts["dirs"] += sum(1 for d in dirnames if d in _SKIP_DIRS and d != ".git")
         dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
         for fname in sorted(filenames):
-            p = Path(dirpath) / fname
-            if p.suffix.lower() in _SKIP_SUFFIXES:
-                continue
-            yield p
-
-
-_TOKEN = re.compile(r"[a-z0-9._-]+")
+            yield Path(dirpath) / fname
 
 
 def _split_names(names: list[str]) -> tuple[list[str], set[str]]:
@@ -421,76 +653,56 @@ def _split_names(names: list[str]) -> tuple[list[str], set[str]]:
     return plain, exceptions
 
 
-def _excepted(low: str, name: str, exceptions: set[str]) -> bool:
-    """True when every occurrence of *name* on the line is inside an excepted token."""
-    if not exceptions:
-        return False
-    carriers = [tok for tok in _TOKEN.findall(low) if name in tok]
-    # An occurrence outside any token (e.g. spanning punctuation the token
-    # class excludes) is not carried by an exception: count them too.
-    return bool(carriers) and low.count(name) == sum(tok.count(name) for tok in carriers) \
-        and all(tok in exceptions for tok in carriers)
+def lint_tree(project: Path, names: list[str], *, scan: Optional[Scan] = None) -> list[Finding]:
+    scan = scan or Scan(names)
+    before = len(scan.findings)
+    for path in _walk(project, scan):
+        relative = path.relative_to(project).as_posix()
+        raw = None
+        if not _binary_name(relative):
+            try:
+                raw = path.read_bytes()
+            except OSError:
+                scan.label("EXP001", FILE_NAME, relative)
+                scan.counts["unreadable"] += 1
+                continue
+        scan.file(relative, raw)
+    return scan.findings[before:]
 
 
-def _hits(text: str, names: list[str]) -> Iterable[tuple[int, str]]:
-    plain, exceptions = _split_names(names)
-    for lineno, line in enumerate(text.splitlines(), 1):
-        low = line.lower()
-        for name in plain:
-            if name in low and not _excepted(low, name, exceptions):
-                yield lineno, name
-                break
+_LOG_FORMAT = "--format=%H%x00%B%x1e"
 
 
-def lint_tree(project: Path, names: list[str]) -> list[Finding]:
-    findings: list[Finding] = []
-    for py in _walk_text(project):
-        try:
-            text = py.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        for lineno, name in _hits(text, names):
-            findings.append(Finding(
-                str(py), lineno, "EXP001",
-                f"private name {name!r} in a public project — a client's "
-                f"name, domain or deploy path does not belong in a published "
-                f"tree; say 'a client fleet' / 'the storefront spec' instead "
-                f"(generated? fix the source and regenerate)",
-            ))
-    return findings
+def _parse_log(out: bytes) -> list[tuple[str, str]]:
+    commits = []
+    for chunk in out.decode("utf-8", "replace").split("\x1e"):
+        chunk = chunk.strip("\n")
+        if chunk:
+            sha, _, message = chunk.partition("\x00")
+            commits.append((sha.strip(), message))
+    return commits
 
 
 def _unpushed_commits(project: Path) -> list[tuple[str, str]]:
     """``(sha, message)`` for commits on HEAD that no remote ref contains."""
-    try:
-        out = subprocess.run(
-            ["git", "log", "--format=%H%x00%B%x1e", "HEAD", "--not", "--remotes"],
-            cwd=project, capture_output=True, text=True, check=True,
-        ).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return []
-    commits = []
-    for chunk in out.split("\x1e"):
-        chunk = chunk.strip("\n")
-        if not chunk:
-            continue
-        sha, _, message = chunk.partition("\x00")
-        commits.append((sha.strip(), message))
-    return commits
+    out = _git(project, ["log", _LOG_FORMAT, "HEAD", "--not", "--remotes"])
+    if out is None:
+        if _git(project, ["rev-parse", "--verify", "--quiet", "HEAD"]) is None:
+            return []  # not a repository, or one without commits
+        raise ScanError("the unpushed commits cannot be listed")
+    return _parse_log(out)
 
 
-def lint_commits(project: Path, names: list[str]) -> list[Finding]:
-    findings: list[Finding] = []
-    for sha, message in _unpushed_commits(project):
-        for lineno, name in _hits(message, names):
-            findings.append(Finding(
-                f"commit {sha[:10]}", lineno, "EXP002",
-                f"private name {name!r} in an unpushed commit message — a "
-                f"published message cannot be taken back without rewriting "
-                f"history; reword it now (git commit --amend)",
-            ))
-            break
-    return findings
+def _lint_messages(commits: Iterable[tuple[str, str]], scan: Scan) -> list[Finding]:
+    before = len(scan.findings)
+    for sha, message in commits:
+        scan.counts["commits"] += 1
+        scan.text("EXP002", COMMIT_MESSAGE, f"commit {sha[:10]}", message)
+    return scan.findings[before:]
+
+
+def lint_commits(project: Path, names: list[str], *, scan: Optional[Scan] = None) -> list[Finding]:
+    return _lint_messages(_unpushed_commits(project), scan or Scan(names))
 
 
 # ---------------------------------------------------------------------------
@@ -515,26 +727,33 @@ def _git(project: Path, args: list[str], *, stdin: bytes = b"") -> Optional[byte
     return proc.stdout
 
 
+def _tree_entries(project: Path, sha: str) -> list[tuple[str, str]]:
+    """``(object id, path)`` of every file in the committed tree at *sha*."""
+    out = _git(project, ["ls-tree", "-r", "-z", sha])
+    if out is None:
+        raise ScanError("the pushed tree cannot be read")
+    entries = []
+    for raw in out.split(b"\0"):
+        meta, _, path = raw.partition(b"\t")
+        fields = meta.split()
+        if len(fields) == 3:
+            entries.append((
+                fields[2].decode() if fields[1] == b"blob" else "",  # else: a submodule
+                path.decode("utf-8", "replace"),
+            ))
+    return entries
+
+
+def _vendored(path: str) -> bool:
+    return any(part in _SKIP_DIRS for part in path.split("/")[:-1])
+
+
 def _tree_paths(project: Path, sha: str) -> list[str]:
     """Every path in the committed tree at *sha*, scannable ones only."""
-    out = _git(project, ["ls-tree", "-r", "-z", "--name-only", sha])
-    if out is None:
-        return []
-    paths = []
-    for raw in out.split(b"\0"):
-        if not raw:
-            continue
-        try:
-            path = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            continue
-        parts = path.split("/")
-        if any(part in _SKIP_DIRS for part in parts[:-1]):
-            continue
-        if Path(parts[-1]).suffix.lower() in _SKIP_SUFFIXES:
-            continue
-        paths.append(path)
-    return paths
+    return [
+        path for oid, path in _tree_entries(project, sha)
+        if oid and not _vendored(path) and not _binary_name(path)
+    ]
 
 
 def _blob(project: Path, sha: str, path: str) -> Optional[str]:
@@ -547,32 +766,22 @@ def _blob(project: Path, sha: str, path: str) -> Optional[str]:
         return None
 
 
-def _blobs(project: Path, sha: str, paths: list[str]) -> Iterable[tuple[str, str]]:
-    """``(path, text)`` for the tree's blobs, in one ``git cat-file --batch``."""
-    if not paths:
+def _blobs(project: Path, oids: list[str]) -> Iterable[bytes]:
+    """The blobs' contents in order, in one ``git cat-file --batch``."""
+    if not oids:
         return
-    stdin = b"".join(f"{sha}:{p}\n".encode("utf-8") for p in paths)
-    buf = _git(project, ["cat-file", "--batch"], stdin=stdin)
+    buf = _git(project, ["cat-file", "--batch"], stdin="".join(f"{o}\n" for o in oids).encode())
     if buf is None:
-        return
+        raise ScanError("the pushed files cannot be read")
     pos = 0
-    for path in paths:
+    for _ in oids:
         nl = buf.find(b"\n", pos)
-        if nl == -1:
-            return
-        header = buf[pos:nl].split()
-        pos = nl + 1
-        if len(header) < 3:  # "<object> missing"
-            continue
-        try:
-            size = int(header[2])
-        except ValueError:
-            return
-        raw, pos = buf[pos:pos + size], pos + size + 1
-        try:
-            yield path, raw.decode("utf-8")
-        except UnicodeDecodeError:
-            continue
+        header = buf[pos:nl].split() if nl != -1 else []
+        if len(header) != 3:  # "<object> missing", or a truncated answer
+            raise ScanError("a pushed file cannot be read")
+        size = int(header[2])
+        yield buf[nl + 1:nl + 1 + size]
+        pos = nl + 1 + size + 1
 
 
 def tree_scope(project: Path, sha: str, paths: Optional[list[str]] = None) -> Scope:
@@ -598,49 +807,60 @@ def is_public_tree(project: Path, sha: str, paths: Optional[list[str]] = None) -
 
 
 def lint_tree_at(
-    project: Path, sha: str, names: list[str],
-    paths: Optional[list[str]] = None,
+    project: Path, sha: str, names: list[str], *, within: str = "",
+    scan: Optional[Scan] = None,
 ) -> list[Finding]:
-    if paths is None:
-        paths = _tree_paths(project, sha)
-    findings: list[Finding] = []
-    for path, text in _blobs(project, sha, paths):
-        for lineno, name in _hits(text, names):
-            findings.append(Finding(
-                path, lineno, "EXP001",
-                f"private name {name!r} in a public project — a client's "
-                f"name, domain or deploy path does not belong in a published "
-                f"tree; say 'a client fleet' / 'the storefront spec' instead "
-                f"(generated? fix the source and regenerate)",
-            ))
-    return findings
+    """EXP001 over the committed tree at *sha*, or over its *within* directory."""
+    scan = scan or Scan(names)
+    before = len(scan.findings)
+    readable = []
+    for oid, path in _tree_entries(project, sha):
+        if not path.startswith(within):
+            continue
+        if oid and not _vendored(path) and not _binary_name(path):
+            readable.append((oid, path))
+        else:
+            scan.label("EXP001", FILE_NAME, path)
+            scan.counts["binary" if not _vendored(path) else "vendored"] += 1
+    for (_, path), raw in zip(readable, _blobs(project, [oid for oid, _ in readable])):
+        scan.file(path, raw)
+    return scan.findings[before:]
+
+
+def _pushed_refs(project: Path, sha: str) -> list[str]:
+    """Local branches and tags at *sha*: the names this push may publish."""
+    out = _git(project, ["for-each-ref", "--points-at", sha, "--format=%(refname)",
+                         "refs/heads", "refs/tags"])
+    if out is None:
+        raise ScanError("the branches and tags at the pushed commit cannot be listed")
+    return out.decode("utf-8", "replace").splitlines()
+
+
+def lint_refs(refs: Iterable[str], scan: Scan) -> list[Finding]:
+    before = len(scan.findings)
+    for ref in refs:
+        scan.counts["refs"] += 1
+        scan.label("EXP004", REF_NAME, re.sub(r"^refs/(heads|tags)/", "", ref))
+    return scan.findings[before:]
 
 
 def _range_commits(
     project: Path, local_sha: str, remote_sha: Optional[str] = None
 ) -> list[tuple[str, str]]:
     """``(sha, message)`` for the commits this push would publish."""
-    fmt = ["--format=%H%x00%B%x1e"]
     # a new branch: everything on local_sha that no remote already holds
-    unpushed = ["log", *fmt, local_sha, "--not", "--remotes"]
+    unpushed = ["log", _LOG_FORMAT, local_sha, "--not", "--remotes"]
     if _is_zero(remote_sha):
         out = _git(project, unpushed)
     else:
-        out = _git(project, ["log", *fmt, f"{remote_sha}..{local_sha}"])
+        out = _git(project, ["log", _LOG_FORMAT, f"{remote_sha}..{local_sha}"])
         if out is None:
             # the remote sha is not an object here (a stale ref, a force-push
             # from elsewhere): fall back rather than check nothing
             out = _git(project, unpushed)
     if out is None:
-        return []
-    commits = []
-    for chunk in out.decode("utf-8", "replace").split("\x1e"):
-        chunk = chunk.strip("\n")
-        if not chunk:
-            continue
-        sha, _, message = chunk.partition("\x00")
-        commits.append((sha.strip(), message))
-    return commits
+        raise ScanError("the commits being pushed cannot be listed")
+    return _parse_log(out)
 
 
 def lint_pushed(
@@ -651,15 +871,17 @@ def lint_pushed(
     notes: Optional[list[str]] = None,
     names: Optional[list[str]] = None,
     scope: Optional[Scope] = None,
+    refs: Optional[list[str]] = None,
+    scan: Optional[Scan] = None,
 ) -> list[Finding]:
-    """EXP001 over the committed tree at *local_sha*, EXP002 over the commit
-    messages this push would publish. The working tree is never read."""
+    """EXP001 over the committed tree at *local_sha*, EXP002 over the messages
+    this push would publish, EXP004 over the names of new refs (or of *refs*).
+    The working tree is never read."""
     project = project.resolve()
     if names is None:
         names = load_private_names()
-    paths = _tree_paths(project, local_sha)
     if scope is None:
-        scope = tree_scope(project, local_sha, paths)
+        scope = tree_scope(project, local_sha)
     if not _plain_names(names):
         if notes is not None:
             notes.append(_empty_names_note())
@@ -668,17 +890,16 @@ def lint_pushed(
         if notes is not None:
             notes.append(scope_note(scope))
         return []
-    findings: list[Finding] = lint_tree_at(project, local_sha, names, paths)
-    for sha, message in _range_commits(project, local_sha, remote_sha):
-        for lineno, name in _hits(message, names):
-            findings.append(Finding(
-                f"commit {sha[:10]}", lineno, "EXP002",
-                f"private name {name!r} in a commit message being pushed — a "
-                f"published message cannot be taken back without rewriting "
-                f"history; reword it now (git commit --amend / rebase)",
-            ))
-            break
-    return findings
+    scan = scan or Scan(names or [])
+    lint_tree_at(project, local_sha, names or [], scan=scan)
+    _lint_messages(_range_commits(project, local_sha, remote_sha), scan)
+    if (_git(project, ["cat-file", "-t", local_sha]) or b"").strip() == b"tag":
+        body = (_git(project, ["cat-file", "tag", local_sha]) or b"").partition(b"\n\n")[2]
+        scan.text("EXP002", TAG_MESSAGE, f"tag {local_sha[:10]}", body.decode("utf-8", "replace"))
+    if refs is None and _is_zero(remote_sha):
+        refs = _pushed_refs(project, local_sha)
+    lint_refs(refs or [], scan)
+    return scan.findings
 
 
 #: A pre-push hook that hands this tool a DIRECTORY is scanning the working
@@ -722,6 +943,7 @@ def lint_project(
     notes: Optional[list[str]] = None,
     names: Optional[list[str]] = None,
     scope: Optional[Scope] = None,
+    scan: Optional[Scan] = None,
 ) -> list[Finding]:
     project = project.resolve()
     if names is None:
@@ -736,10 +958,103 @@ def lint_project(
         if notes is not None:
             notes.append(scope_note(scope))
         return []
-    findings = lint_tree(project, names)
+    scan = scan or Scan(names or [])
+    lint_tree(project, names or [], scan=scan)
     if commits:
-        findings.extend(lint_commits(project, names))
-    return findings
+        lint_commits(project, names or [], scan=scan)
+    return scan.findings
+
+
+# ---------------------------------------------------------------------------
+# --selftest: does the list see what is known to exist?
+# ---------------------------------------------------------------------------
+
+_RELEASE = re.compile(r"^(@stapel/)?([A-Za-z0-9._-]+)(?:@|==)(\d[A-Za-z0-9.+-]*)$")
+
+
+def _archive_members(path: Path) -> Iterable[tuple[str, bytes]]:
+    raw = path.read_bytes()
+    if zipfile.is_zipfile(io.BytesIO(raw)):
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for info in archive.infolist():
+                if not info.is_dir():
+                    yield info.filename, archive.read(info)
+        return
+    with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+        for member in archive:
+            if member.isfile() and (handle := archive.extractfile(member)) is not None:
+                yield member.name, handle.read()
+
+
+def _package_dir(checkout: Path, sha: str, name: str) -> Optional[str]:
+    for path in _tree_paths(checkout, sha):
+        if path.startswith("packages/") and path.count("/") == 2 and path.endswith("/package.json"):
+            try:
+                if json.loads(_blob(checkout, sha, path) or "").get("name") == name:
+                    return path.removesuffix("package.json")
+            except (ValueError, AttributeError):
+                continue
+    return None
+
+
+def _scan_fixture(target: str, base: Path, siblings: Path, scan: Scan) -> Optional[str]:
+    """Scan one fixture; the reason when it cannot be."""
+    release = _RELEASE.match(target)
+    if release:
+        npm, name, version = release.groups()
+        checkout = siblings / ("stapel-react" if npm else name)
+        if not checkout.is_dir():
+            return "no sibling checkout"
+        tag = f"@stapel/{name}@{version}" if npm else f"v{version}"
+        sha = _git(checkout, ["rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"])
+        if sha is None:
+            return "no such tag in the sibling checkout"
+        commit = sha.decode().strip()
+        within = _package_dir(checkout, commit, f"@stapel/{name}") if npm else ""
+        if within is None:
+            return "no such package at that tag"
+        lint_tree_at(checkout, commit, [], within=within, scan=scan)
+        return None
+    path = base / Path(target).expanduser()
+    if path.is_dir():
+        lint_tree(path, [], scan=scan)
+    elif not path.is_file():
+        return "no such file"
+    elif path.name.endswith((".whl", ".zip", ".tar.gz", ".tgz")):
+        for name, raw in _archive_members(path):
+            scan.file(name, None if _binary_name(name) else raw)
+    else:
+        scan.text("EXP001", FILE_CONTENT, "", _text_of(path.read_bytes()) or "")
+    return None
+
+
+def selftest(fixtures: Path, names: list[str], siblings: Path) -> tuple[int, list[str]]:
+    """``(fixtures checked, failures)``. Failures name lines of the file, never
+    what is written there."""
+    try:
+        lines = fixtures.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return 0, ["the fixture file cannot be read"]
+    checked, failures = 0, []
+    for number, raw in enumerate(lines, 1):
+        target = re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()
+        if not target:
+            continue
+        checked += 1
+        scan = Scan(names)
+        try:
+            problem = _scan_fixture(target, fixtures.parent, siblings, scan)
+        except (OSError, ScanError, tarfile.TarError, zipfile.BadZipFile):
+            problem = "cannot be read"
+        if problem:
+            failures.append(f"fixture on line {number}: NOT CHECKED, {problem}")
+        elif not scan.findings:
+            failures.append(
+                f"fixture on line {number}: NOT FLAGGED — the list lacks a name "
+                "(or a spelling) that is known to be there")
+    if not checked:
+        failures.append("the file holds no fixtures")
+    return checked, failures
 
 
 # ---------------------------------------------------------------------------
@@ -747,10 +1062,30 @@ def lint_project(
 # ---------------------------------------------------------------------------
 
 
+#: Short on purpose: hooks run `--help | grep -q -- '--strict'` under pipefail,
+#: and a help text longer than the pipe's buffer fails there with EPIPE.
+_HELP = """\
+A private name must not reach a public repository.
+
+  EXP000  the list has no usable names: nothing was checked
+  EXP001  a private name in a file, or in a file's name or path
+  EXP002  ... in a commit or tag message about to be published
+  EXP003  (--strict) not recognised as a project
+  EXP004  ... in the name of a branch or tag being pushed
+
+The names are in $STAPEL_PRIVATE_NAMES_FILE or ~/.stapel/private-names, one per
+line; `#` starts a comment, `!token` is an exception. Findings never show the
+name; CI shows only counts. With --pushed or --commits a missing list is a
+failure; contributors without it: STAPEL_EXPOSURE_LINT_NO_LIST=contributor.
+Full description: README.md of stapel-tools, and the docstring of
+stapel_tools.exposure_lint.
+"""
+
+
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="stapel-exposure-lint",
-        description=__doc__,
+        description=_HELP,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
@@ -772,7 +1107,23 @@ def main(argv: Optional[list] = None) -> int:
         help="With --pushed: the sha the remote already holds. The all-zero "
              "sha (a new branch) means 'whatever no remote holds'.",
     )
+    parser.add_argument(
+        "--ref", metavar="NAME", action="append",
+        help="With --pushed: a branch or tag name being pushed (repeatable). "
+             "Default for a new ref: every local branch and tag at LOCAL_SHA.",
+    )
     parser.add_argument("--json", action="store_true", help="Machine output")
+    parser.add_argument(
+        "--local-detail", action="store_true",
+        help="Also print the matched line and the entry's position in the list. "
+             "For a person at a terminal; refused when CI is set.",
+    )
+    parser.add_argument(
+        "--selftest", metavar="FILE", type=Path,
+        help="Check the list instead of the project: fail unless every place "
+             "named in FILE, known to hold a private name, is flagged. FILE is "
+             "private; see 'Checking the list itself'.",
+    )
     parser.add_argument(
         "--require-names", action="store_true",
         help="Exit non-zero (EXP000) when the private-names list resolves to "
@@ -796,6 +1147,14 @@ def main(argv: Optional[list] = None) -> int:
 
     if args.remote and not args.pushed:
         parser.error("--remote requires --pushed")
+    if args.ref and not args.pushed:
+        parser.error("--ref requires --pushed")
+    if args.local_detail and _public_log():
+        parser.error("--local-detail prints private names and is refused in CI")
+    if args.local_detail and args.json:
+        parser.error("--local-detail is for a person; it does not go into --json")
+    if args.selftest and (args.pushed or args.commits or args.json or args.allow_empty):
+        parser.error("--selftest runs on its own")
     if args.commits and args.pushed:
         parser.error("--commits is the working-tree mode; --pushed covers EXP002")
     if (args.require_names or args.strict) and args.allow_empty:
@@ -803,7 +1162,7 @@ def main(argv: Optional[list] = None) -> int:
 
     project = Path(args.project_dir)
     if not project.is_dir():
-        print(f"Error: not a directory: {project}", file=sys.stderr)
+        print("Error: not a directory", file=sys.stderr)
         return 2
 
     notes: list[str] = []
@@ -811,67 +1170,124 @@ def main(argv: Optional[list] = None) -> int:
     if hook_note is not None:
         notes.append(hook_note)
     names = load_private_names()
-    if args.pushed:
-        if _git(project, ["rev-parse", "--verify", "--quiet",
-                          f"{args.pushed}^{{commit}}"]) is None:
-            # a gate that cannot read the commit must say so, not pass
-            print(f"Error: not a commit in {project}: {args.pushed}",
-                  file=sys.stderr)
-            return 2
-        scope = tree_scope(project.resolve(), args.pushed)
-        findings = lint_pushed(project, args.pushed, args.remote, notes=notes,
-                               names=names, scope=scope)
-    else:
-        scope = project_scope(project.resolve())
-        findings = lint_project(project, commits=args.commits, notes=notes,
-                                names=names, scope=scope)
+    if args.selftest:
+        return _run_selftest(args.selftest, names, project)
 
     empty = not _plain_names(names)
-    if empty and not args.allow_empty and (
-        args.require_names or args.strict or _ci_active()
-    ):
-        findings = [
-            *findings,
-            Finding(
+    scan = Scan(names or [], detail=args.local_detail)
+    try:
+        if args.pushed:
+            if _git(project, ["rev-parse", "--verify", "--quiet",
+                              f"{args.pushed}^{{commit}}"]) is None:
+                # a gate that cannot read the commit must say so, not pass
+                print("Error: --pushed does not name a commit of this repository",
+                      file=sys.stderr)
+                return 2
+            scope = tree_scope(project.resolve(), args.pushed)
+            findings = lint_pushed(project, args.pushed, args.remote, notes=notes,
+                                   names=names, scope=scope, refs=args.ref, scan=scan)
+        else:
+            scope = project_scope(project.resolve())
+            findings = lint_project(project, commits=args.commits, notes=notes,
+                                    names=names, scope=scope, scan=scan)
+    except ScanError as exc:
+        print(f"stapel-exposure-lint: FAIL — {exc}; nothing was verified", file=sys.stderr)
+        return 2
+
+    findings = list(findings)
+    broken = _unmatchable(names)
+    if broken:
+        findings.append(Finding(
+            "<config>", 0, "EXP000",
+            f"{broken} entry(ies) of the list hold no letter or digit and can never match",
+        ))
+    if empty:
+        hook = bool(args.pushed) or args.commits
+        if names_state() == "variants-unusable":
+            required = True
+        elif hook:
+            required = args.require_names or not no_list_allowed(project)
+        else:
+            required = not args.allow_empty and (
+                args.require_names or args.strict or _public_log())
+        if required:
+            findings.append(Finding(
                 "<config>", 0, "EXP000",
-                f"no private names configured ({names_state()} list at "
-                f"{list_path()}) — the gate verified nothing",
-            ),
-        ]
+                f"no private names configured ({names_state()} list"
+                + ("" if _public_log() else f" at {list_path()}")
+                + ") — the gate verified nothing",
+            ))
     if scope.kind == UNRECOGNISED:
         if empty:
             # the names banner returned early; the scope still gets its say
             notes.append(scope_note(scope))
         if args.strict:
-            findings = [
-                *findings,
-                Finding(
-                    "<scope>", 0, "EXP003",
-                    "not recognised as a project — cannot tell whether this "
-                    f"tree is public; add {VISIBILITY_FILE} (public|private) "
-                    "or the manifest the project is built from",
-                ),
-            ]
+            findings.append(Finding(
+                "<scope>", 0, "EXP003",
+                "not recognised as a project — cannot tell whether this "
+                f"tree is public; add {VISIBILITY_FILE} (public|private) "
+                "or the manifest the project is built from",
+            ))
 
+    verdict = _verdict(findings, scan, checked=scope.public and not empty)
     if args.json:
+        shown = without_locations(findings) if _public_log() else findings
         print(json.dumps(
             {
                 "ok": not findings,
                 "errors": len(findings),
                 "warnings": 0,
-                "findings": [f.to_dict() for f in findings],
-                "notes": notes,
+                "findings": [f.to_dict() for f in shown],
+                "counts": dict(scan.counts),
+                "notes": [] if _public_log() else notes,
             },
             indent=2, sort_keys=True, ensure_ascii=False,
         ))
+    elif _public_log():
+        print(verdict)
     else:
         for note in notes:
             print(note, file=sys.stderr)
         for finding in findings:
             print(finding)
-        if findings:
-            print(f"\n{len(findings)} exposure(s) found.", file=sys.stderr)
+        for detail in scan.details:
+            print(f"  detail: {detail}")
+        print(verdict, file=sys.stderr)
     return 1 if findings else 0
+
+
+def _run_selftest(fixtures: Path, names: Optional[list[str]], project: Path) -> int:
+    if not _plain_names(names):
+        print(f"stapel-exposure-lint --selftest: FAIL — EXP000, {names_state()} list",
+              file=sys.stderr)
+        return 1
+    siblings = Path(os.environ.get("SIBLING_ROOT") or project.resolve().parent).expanduser()
+    checked, failures = selftest(fixtures, names or [], siblings)
+    if not _public_log():
+        for failure in failures:
+            print(failure)
+    print(f"stapel-exposure-lint --selftest: {'FAIL' if failures else 'OK'} — "
+          f"{checked} fixture(s), {len(failures)} failure(s)")
+    return 1 if failures else 0
+
+
+def _verdict(findings: list[Finding], scan: Scan, *, checked: bool) -> str:
+    """One line that is safe in any log: rules, kinds and counts."""
+    read = scan.counts
+    parts = [f"{read['files']} files"]
+    parts += [f"{read[k]} {label}" for k, label in (
+        ("commits", "commit messages"), ("refs", "ref names"),
+        ("binary", "binary files skipped"), ("vendored", "vendored files skipped"),
+        ("dirs", "vendored directories skipped"), ("unreadable", "files UNREADABLE"),
+    ) if read[k]]
+    hits = Counter((f.rule, f.kind) for f in findings if f.kind)
+    reasons = [f"{f.rule} {f.message}" for f in findings if not f.kind]
+    reasons += [f"{rule} {n} in {kind}" for (rule, kind), n in sorted(hits.items())]
+    if findings:
+        state = "FAIL — " + "; ".join(reasons)
+    else:
+        state = "OK — 0 exposures" if checked else "NOT CHECKED (no list, or not a public project)"
+    return f"stapel-exposure-lint: {state} [{', '.join(parts)}]"
 
 
 if __name__ == "__main__":

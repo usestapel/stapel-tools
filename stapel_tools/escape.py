@@ -276,7 +276,7 @@ _register(
 _register(
     "stapel-exposure-lint", False,
     "a name-exposure finding (no per-line escape wired)",
-    "EXP001", "EXP002",
+    "EXP001", "EXP002", "EXP004",
 )
 
 _register(

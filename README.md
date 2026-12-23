@@ -1010,6 +1010,70 @@ Until 0.64.0 this linter read no noqa comment at all: a client fleet's
 host carried `# noqa: SUR002` on a `permission_classes` line for two years,
 and the marker suppressed nothing.
 
+### `stapel-exposure-lint` — a private name must not reach a public repository
+
+```bash
+stapel-exposure-lint .                       # the working tree
+stapel-exposure-lint . --commits             # ... and the messages of unpushed commits
+stapel-exposure-lint --strict --pushed SHA [--remote SHA] [--ref NAME]   # what a pre-push hook runs
+stapel-exposure-lint . --local-detail        # show the matched line; refused in CI
+stapel-exposure-lint --selftest ~/.stapel/exposure-selftest              # is the list complete?
+```
+
+The names are private too, so the list is outside every repository:
+`$STAPEL_PRIVATE_NAMES_FILE` or `~/.stapel/private-names`, one name per line.
+`#` starts a comment and `!token` is an exception for that whole token.
+`$STAPEL_PRIVATE_NAMES_EXTRA_FILE` may add a second list with spelling variants.
+
+| Code | Found |
+|---|---|
+| EXP000 | the list has no usable names, so nothing was checked |
+| EXP001 | a name in a file, or in a file's name or path |
+| EXP002 | a name in a commit message, or in the message of a pushed tag |
+| EXP003 | (`--strict`) the directory is not recognised as a project |
+| EXP004 | a name in the name of a branch or tag being pushed |
+
+**Caught:** any case; separators inside the name (space, hyphen, underscore, dot,
+line break); accents; full-width letters; zero-width characters; Latin, Cyrillic
+and Greek look-alikes in either direction; `\uXXXX`, URL and HTML escapes.
+
+**Not caught:** transliterations and two-word names written differently, unless
+that spelling is listed; `\xNN` escapes, double URL-encoding, base64, digits for
+letters; a one-word name both glued to a preceding word and broken by a
+separator; commit author names; files that a pushed commit adds and a later one
+in the same push removes.
+
+**Skipped:** the content of binary files (by suffix, or a NUL byte in the first
+8192 bytes) and of vendored directories (`node_modules`, `dist`, ...). Their
+number is in the summary line and committed ones are still checked by name.
+There is no size limit: large files are read whole.
+
+**Output.** A finding never shows the name or the line, because logs are public.
+It gives the path and line, the kind of object, and the first 8 hex digits of the
+SHA-256 of the list entry. A path or ref that holds a name is printed as a hash.
+The entry hash confirms a guess, so do not post it either. In CI the output is
+one verdict line with counts.
+
+**Branch and tag names.** A hook does not pass them, so for a new ref every local
+branch and tag at the pushed commit is checked. `--ref` names the pushed refs
+instead, and is needed to see a remote name that differs from the local one.
+
+**Without the list** `--pushed`, `--commits`, `--strict` and any CI run fail. A
+contributor who does not have it sets
+`STAPEL_EXPOSURE_LINT_NO_LIST=contributor`, which lets the two hook modes pass with
+a banner. It is ignored when a list exists or `$STAPEL_PRIVATE_NAMES_FILE` is set,
+in CI, with `--require-names`, and when `origin` pushes to the `usestapel`
+organisation: push from a fork. A hook that does not find the command on `PATH`
+cannot be helped by the command; check that it is installed.
+
+**`--selftest FILE`** proves the list sees what is known to exist. Each line of
+FILE is a file, a directory, an archive (`.whl`, `.zip`, `.tar.gz`, `.tgz`), or a
+release in a sibling checkout (`stapel-thing@1.2.3`, `@stapel/thing-react@0.4.0`;
+siblings are looked for in `$SIBLING_ROOT`). The run fails if one of them is not
+flagged, cannot be read, or if there are none. FILE tells where the names are:
+keep it next to the list and never commit it. `tests/fixtures/exposure_selftest/`
+has an example with invented names.
+
 ### `stapel-image-lint` — a service must inherit its base layer, not rebuild it
 
 ```bash

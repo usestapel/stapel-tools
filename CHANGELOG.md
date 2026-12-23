@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+### Upgrade — `stapel-exposure-lint`
+
+- **Hooks and workflows need no change**: every command line in use keeps
+  working, with the same exit codes (0 clean, 1 findings, 2 no verdict).
+- **A finding no longer shows the name or the line.** It gives the file and
+  line, the kind of object, and the hash of the list entry; a path that itself
+  holds a name is printed as a hash. `--local-detail` shows the matched line at
+  a terminal and is refused when `CI` is set. In CI the output is one verdict
+  line with counts, and `--json` has no locations there. Anything that parsed
+  the messages must read `rule`, `kind`, `path`, `line` and `entry` instead.
+- **A missing or unreadable list now fails `--pushed` and `--commits`** without
+  `--strict` too (EXP000), and `--allow-empty` does not change that. A
+  contributor without the list sets `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`;
+  README lists where that is ignored.
+- **It finds more**, so a tree that was green can turn red. For a real word add
+  a `!token` exception to the list. `.lock` files are now read.
+
+### Changed — `stapel-exposure-lint` matches a name however it is spelled
+
+- Names are found regardless of full-width letters, accents, zero-width
+  characters, separators or a line break inside the name, look-alike Latin,
+  Cyrillic and Greek letters, and `\uXXXX`, URL and HTML escapes. It was a
+  lower-cased substring test. README says what is still not caught.
+- File names and paths are checked, those of binary files included; with
+  `--pushed` also the message of an annotated tag and, for a new ref, branch and
+  tag names (EXP004; `--ref NAME` names them explicitly).
+- Text that is not valid UTF-8 is read instead of skipped; skipped binary and
+  vendored files are counted in the summary line. A tree git cannot read is
+  exit 2, where it used to pass.
+- New: `--selftest FILE` fails unless the list and the engine flag every place
+  known to hold a private name, so an incomplete list cannot look green.
+- New: `STAPEL_PRIVATE_NAMES_EXTRA_FILE`, a second list for spelling variants.
+
 ### Fixed
 
 - The bootstrap admin's e-mail is written together with its verified flag

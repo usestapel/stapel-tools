@@ -440,6 +440,9 @@ def run_exposure_lint(project: Path) -> LinterReport:
     notes: list[str] = []
     findings = exposure_lint.lint_project(project, notes=notes)
     errors, warnings = _count(findings)
+    if exposure_lint._public_log():
+        # a CI log is public: counts, never locations
+        findings = exposure_lint.without_locations(findings)
     return LinterReport("stapel-exposure-lint", errors, warnings, _to_dicts(findings), notes)
 
 

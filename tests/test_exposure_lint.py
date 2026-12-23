@@ -7,13 +7,19 @@ previous scrub (a legacy product name, 2026-07-09) had already rewritten
 history once. A gate, not a reminder.
 """
 import json
+import os
 import subprocess
+import sys
+import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from stapel_tools import exposure_lint
 from stapel_tools.exposure_lint import (
     LIST_ENV,
+    NO_LIST_ENV,
     PRIVATE,
     UNRECOGNISED,
     is_public_project,
@@ -25,6 +31,13 @@ from stapel_tools.exposure_lint import (
     stale_hook_note,
     tree_scope,
 )
+
+
+@pytest.fixture(autouse=True)
+def _a_terminal(monkeypatch):
+    """CI changes both the exit code and the output; tests that want it set it."""
+    for name in ("CI", "GITHUB_ACTIONS", NO_LIST_ENV, "STAPEL_PRIVATE_NAMES_EXTRA_FILE"):
+        monkeypatch.delenv(name, raising=False)
 
 
 def _names_file(tmp_path, *names) -> Path:
@@ -554,3 +567,340 @@ class TestTheEmptyBanner:
         path.write_text("!acme-widget\n", encoding="utf-8")
         monkeypatch.setenv(LIST_ENV, str(path))
         assert main([str(_lib(tmp_path)), "--strict"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# 0.92.4: nothing private in the output
+# ---------------------------------------------------------------------------
+
+
+class TestTheOutputHoldsNoName:
+    """The finding used to print the name it was hiding, into a public CI log."""
+
+    def _leaky(self, tmp_path) -> Path:
+        root = _repo(tmp_path, body="ok = 1\n# seen at Zyx-Corp, room 9\n")
+        (root / "zyxcorp").mkdir()
+        (root / "zyxcorp" / "vexo_plim.txt").write_text("plain\nzyxcorp\n", encoding="utf-8")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "fix: as\n\nseen at vexo plim")
+        _git(root, "branch", "zyxcorp-hotfix")
+        _git(root, "tag", "-a", "v1-vexoplim", "-m", "for zyxcorp")
+        return root
+
+    def _run(self, capsys, *argv) -> str:
+        assert main([str(a) for a in argv]) == 1
+        out = capsys.readouterr()
+        return out.out + out.err
+
+    @pytest.fixture
+    def leaky(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp", "vexo plim")))
+        return self._leaky(tmp_path)
+
+    @pytest.mark.parametrize("mode", [
+        ["--commits"], ["--pushed", "HEAD"], ["--pushed", "v1-vexoplim"],
+        ["--commits", "--json"], ["--pushed", "HEAD", "--json"],
+    ])
+    @pytest.mark.parametrize("ci", [False, True])
+    def test_no_mode_prints_it(self, leaky, monkeypatch, capsys, mode, ci):
+        if ci:
+            monkeypatch.setenv("CI", "true")
+        text = self._run(capsys, leaky, *mode)
+        assert not exposure_lint._matcher(("zyxcorp", "vexo plim")).hit(text)
+        assert "room 9" not in text and "hotfix" not in text
+        assert "EXP001" in text and "EXP002" in text
+
+    def test_a_finding_locates_kind_and_entry(self, leaky):
+        found = lint_pushed(leaky, _git(leaky, "rev-parse", "HEAD"))
+        seen = {(f.rule, f.kind) for f in found}
+        assert seen == {("EXP001", "file content"), ("EXP001", "file name"),
+                        ("EXP002", "commit message"), ("EXP004", "branch or tag name")}
+        assert ("thing.py", 2, exposure_lint.entry_hash("ZYXCORP")) in {
+            (f.path, f.line, f.entry) for f in found}
+        # the leaking path is a hash wherever it is a location, its content included
+        assert {f.path for f in found if f.kind == "file name"} == {
+            f.path for f in found if f.kind == "file content"} - {"thing.py"}
+
+    def test_the_message_of_an_annotated_tag(self, leaky):
+        found = lint_pushed(leaky, _git(leaky, "rev-parse", "v1-vexoplim"))
+        assert "tag message" in {f.kind for f in found}
+
+    def test_ci_gets_one_line_of_counts(self, leaky, monkeypatch, capsys):
+        monkeypatch.setenv("CI", "1")
+        assert main([str(leaky), "--pushed", "HEAD"]) == 1
+        out = capsys.readouterr()
+        assert out.err == "" and len(out.out.splitlines()) == 1
+        assert "thing.py" not in out.out and "EXP001 2 in file content" in out.out
+        assert exposure_lint.entry_hash("zyxcorp") not in out.out
+
+    def test_ci_json_has_no_locations(self, leaky, monkeypatch, capsys):
+        monkeypatch.setenv("CI", "true")
+        assert main([str(leaky), "--json"]) == 1
+        report = json.loads(capsys.readouterr().out)
+        assert report["errors"] == 3 and {f["path"] for f in report["findings"]} == {"<withheld>"}
+        assert not any(f["entry"] for f in report["findings"])
+
+    def test_verify_in_ci_has_no_locations(self, leaky, monkeypatch):
+        from stapel_tools.verify import run_exposure_lint
+        assert "thing.py" in {f["path"] for f in run_exposure_lint(leaky).findings}
+        monkeypatch.setenv("CI", "true")
+        report = run_exposure_lint(leaky)
+        assert report.errors == 3 and {f["path"] for f in report.findings} == {"<withheld>"}
+
+    def test_local_detail_is_for_a_terminal_only(self, leaky, monkeypatch, capsys):
+        text = self._run(capsys, leaky, "--local-detail")
+        assert "seen at Zyx-Corp, room 9" in text and "entry 1 of the list" in text
+        for name in ("CI", "GITHUB_ACTIONS"):
+            with monkeypatch.context() as ci:
+                ci.setenv(name, "1")
+                with pytest.raises(SystemExit) as refused:
+                    main([str(leaky), "--local-detail"])
+                assert refused.value.code == 2
+
+    def test_a_client_named_package_is_not_in_the_scope_note(self, tmp_path):
+        package = tmp_path / "mono" / "packages" / "zyxcorp-web"
+        package.mkdir(parents=True)
+        (package / "package.json").write_text('{"name": "zyxcorp-web"}', encoding="utf-8")
+        note = exposure_lint.scope_note(project_scope(tmp_path / "mono"))
+        assert "not applicable" in note and "zyxcorp" not in note
+
+
+class TestTheScanSurface:
+    @pytest.fixture(autouse=True)
+    def _list(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+
+    def test_the_name_of_a_binary_file_is_checked(self, tmp_path):
+        root = _lib(tmp_path)
+        (root / "zyxcorp-logo.png").write_bytes(b"\x89PNG\0")
+        assert [f.kind for f in lint_project(root)] == ["file name"]
+
+    def test_committed_vendored_files_are_checked_by_name(self, tmp_path):
+        root = _repo(tmp_path)
+        (root / "dist").mkdir()
+        (root / "dist" / "zyxcorp.js").write_text("x", encoding="utf-8")
+        _git(root, "add", "-Af")
+        _git(root, "commit", "-q", "-m", "dist")
+        found = lint_pushed(root, _git(root, "rev-parse", "HEAD"))
+        assert [f.kind for f in found] == ["file name"]
+
+    @pytest.mark.parametrize(("raw", "hit"), [
+        (b"\0\1 zyxcorp", False),                          # a NUL byte: binary
+        ("zyxcorp".encode("utf-16"), True),                 # NULs, but a BOM
+        ("caf\u00e9 zyxcorp".encode("latin-1"), True),       # not UTF-8, still text
+        (b"x\n" * 4_000_000 + b"zyxcorp\n", True),          # 8 MB: no size limit
+    ])
+    def test_which_files_are_text(self, tmp_path, raw, hit):
+        root = _lib(tmp_path)
+        (root / "blob").write_bytes(raw)
+        assert bool(lint_project(root)) is hit
+
+    def test_lock_files_are_text(self, tmp_path):
+        root = _lib(tmp_path)
+        (root / "uv.lock").write_text('url = "https://pypi.zyxcorp.example"\n', encoding="utf-8")
+        assert [f.path for f in lint_project(root)] == ["uv.lock"]
+
+    def test_skipped_files_are_counted(self, tmp_path, capsys):
+        root = _lib(tmp_path)
+        (root / "logo.png").write_bytes(b"\x89PNG")
+        assert main([str(root)]) == 0
+        assert "OK — 0 exposures [2 files, 1 binary files skipped]" in capsys.readouterr().err
+
+    def test_ref_names_only_for_a_new_ref_or_as_named(self, tmp_path):
+        root = _repo(tmp_path)
+        _git(root, "tag", "zyxcorp-1")
+        head = _git(root, "rev-parse", "HEAD")
+        assert [f.rule for f in lint_pushed(root, head)] == ["EXP004"]
+        assert [f.rule for f in lint_pushed(root, head, "0" * 40)] == ["EXP004"]
+        assert lint_pushed(root, head, head) == []
+        assert lint_pushed(root, head, refs=["refs/heads/main"]) == []
+        assert [f.rule for f in lint_pushed(root, head, head, refs=["refs/heads/zyx-corp"])] == [
+            "EXP004"]
+
+    def test_an_unreadable_tree_is_not_a_pass(self, tmp_path, monkeypatch, capsys):
+        root = _repo(tmp_path)
+        real = exposure_lint._git
+        monkeypatch.setattr(exposure_lint, "_git", lambda project, args, **kw: (
+            None if args[0] == "cat-file" and "--batch" in args else real(project, args, **kw)))
+        assert main([str(root), "--pushed", "HEAD"]) == 2
+        assert "nothing was verified" in capsys.readouterr().err
+
+
+#: Every command line found in the hooks, workflows and scripts of the workspace.
+#: %s stands for the pushed commit; the working directory is the repository.
+HOOK_FORMS = [
+    '--strict --pushed "%s"',
+    '--strict --pushed "%s" --remote "BASE"',
+    '--pushed "%s"',
+    '--pushed "%s" --remote "BASE"',
+    '"$(git rev-parse --show-toplevel)" --strict --pushed "%s" --remote "ZERO"',
+    "--require-names --pushed %s --remote BASE .",
+    ". --commits",
+    ". --require-names",
+    '--strict "$PWD"',
+]
+
+
+class TestTheHooksNeedNoChange:
+    def _call(self, root: Path, form: str, head: str, base: str) -> subprocess.CompletedProcess:
+        line = form.replace("%s", head).replace("BASE", base).replace("ZERO", "0" * 40)
+        repo = Path(exposure_lint.__file__).parents[1]
+        return subprocess.run(
+            ["bash", "-eo", "pipefail", "-c",
+             f'"{sys.executable}" -m stapel_tools.exposure_lint {line}'],
+            cwd=root, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(repo)},
+        )
+
+    @pytest.mark.parametrize("form", HOOK_FORMS)
+    def test_clean_leaking_and_without_a_list(self, tmp_path, monkeypatch, form):
+        root = _repo(tmp_path)
+        base = _git(root, "rev-parse", "HEAD")
+        _git(root, "commit", "-q", "--allow-empty", "-m", "next")
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        clean = self._call(root, form, "HEAD", base)
+        assert clean.returncode == 0, clean.stderr
+
+        monkeypatch.setenv(LIST_ENV, str(tmp_path / "absent"))
+        blind = self._call(root, form, "HEAD", base)
+        assert blind.returncode == 1 and "EXP000" in blind.stdout
+        assert "NOTHING VERIFIED" in blind.stderr
+
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        (root / "thing.py").write_text("# ZYX CORP\n", encoding="utf-8")
+        _git(root, "commit", "-qam", "wip")
+        assert self._call(root, form, "HEAD", base).returncode == 1
+
+    def test_the_probe_for_strict(self, tmp_path):
+        """Hooks ask `--help | grep -q -- '--strict'` under pipefail: the text
+        must fit a pipe's buffer, or python dies of EPIPE and the hook refuses."""
+        done = self._call(tmp_path, "--help | grep -q -- '--strict'", "", "")
+        assert done.returncode == 0
+        assert len(self._call(tmp_path, "--help", "", "").stdout) < 8192
+
+
+class TestWithoutTheList:
+    """Hook mode fails; one opt-out, which our own clones cannot use."""
+
+    @pytest.fixture
+    def root(self, tmp_path, monkeypatch):
+        monkeypatch.delenv(LIST_ENV, raising=False)
+        monkeypatch.setattr(exposure_lint, "DEFAULT_LIST", tmp_path / "home" / "private-names")
+        return _repo(tmp_path)
+
+    @pytest.mark.parametrize("mode", [["--pushed", "HEAD"], ["--pushed", "HEAD", "--strict"],
+                                      ["--commits"], ["--pushed", "HEAD", "--allow-empty"]])
+    def test_fails(self, root, capsys, mode):
+        assert main([str(root), *mode]) == 1
+        assert "EXP000" in capsys.readouterr().out
+
+    def test_the_opt_out(self, root, monkeypatch, capsys):
+        monkeypatch.setenv(NO_LIST_ENV, "contributor")
+        assert main([str(root), "--strict", "--pushed", "HEAD"]) == 0
+        err = capsys.readouterr().err
+        assert "NOTHING VERIFIED" in err and "NOT CHECKED" in err
+
+    def test_the_opt_out_wants_its_word(self, root, monkeypatch):
+        monkeypatch.setenv(NO_LIST_ENV, "1")
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+
+    def test_the_opt_out_is_ignored_where_it_could_let_a_name_through(
+        self, root, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv(NO_LIST_ENV, "contributor")
+        push = [str(root), "--strict", "--pushed", "HEAD"]
+        assert main([*push, "--require-names"]) == 1
+        with monkeypatch.context() as ci:
+            ci.setenv("CI", "true")
+            assert main(push) == 1
+        with monkeypatch.context() as named:
+            named.setenv(LIST_ENV, str(tmp_path / "absent"))
+            assert main(push) == 1
+        for url, code in (("git@github.com:usestapel/stapel-thing.git", 1),
+                          ("https://github.com/usestapel/stapel-thing", 1),
+                          ("git@github.com:someone/stapel-thing.git", 0)):
+            _git(root, "config", "remote.origin.url", url)
+            assert main(push) == code
+        exposure_lint.DEFAULT_LIST.parent.mkdir()
+        exposure_lint.DEFAULT_LIST.write_text("# empty\n", encoding="utf-8")
+        assert main(push) == 1
+        exposure_lint.DEFAULT_LIST.write_text("zyxcorp\n", encoding="utf-8")
+        assert main(push) == 0
+        _git(root, "commit", "-q", "--allow-empty", "-m", "at zyxcorp")
+        assert main(push) == 1
+
+    def test_an_unusable_list_of_variants_always_fails(self, root, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        extra = tmp_path / "variants"
+        monkeypatch.setenv("STAPEL_PRIVATE_NAMES_EXTRA_FILE", str(extra))
+        assert main([str(root), "--allow-empty"]) == 1
+        assert "variants" in capsys.readouterr().err
+        extra.write_text("зикскорп\n", encoding="utf-8")
+        assert main([str(root)]) == 0
+        (root / "thing.py").write_text("# Зикскорп\n", encoding="utf-8")
+        assert main([str(root)]) == 1
+
+    def test_an_entry_that_cannot_match_is_a_failure(self, root, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp", "---")))
+        assert main([str(root)]) == 1
+        assert "can never match" in capsys.readouterr().out
+
+
+class TestSelftest:
+    """A green run proves nothing about an incomplete list; this does."""
+
+    FIXTURES = Path(__file__).parent / "fixtures" / "exposure_selftest"
+
+    def test_the_shipped_example(self, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(self.FIXTURES / "private-names"))
+        assert main(["--selftest", str(self.FIXTURES / "fixtures.txt")]) == 0
+        assert "2 fixture(s), 0 failure(s)" in capsys.readouterr().out
+
+    def test_an_incomplete_list_fails(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        assert main(["--selftest", str(self.FIXTURES / "fixtures.txt")]) == 1
+        out = capsys.readouterr().out
+        assert "line 3: NOT FLAGGED" in out and "second" not in out
+
+    @pytest.mark.parametrize("content", ["# nothing\n", "no-such-file.txt\n", "stapel-gone@1.0.0\n",
+                                         "broken.zip\n"])
+    def test_what_was_not_checked_fails(self, tmp_path, monkeypatch, content):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        (tmp_path / "broken.zip").write_bytes(b"not an archive")
+        (tmp_path / "f").write_text(content, encoding="utf-8")
+        assert main([str(tmp_path), "--selftest", str(tmp_path / "f")]) == 1
+
+    def test_no_list_or_no_file_fails(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(LIST_ENV, str(tmp_path / "absent"))
+        assert main(["--selftest", str(self.FIXTURES / "fixtures.txt")]) == 1
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        assert main(["--selftest", str(tmp_path / "absent")]) == 1
+
+    def test_releases_and_archives(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        lib = _repo(tmp_path / "a", body="# zyxcorp\n").rename(tmp_path / "stapel-thing")
+        _git(lib, "tag", "v1.2.3")
+        (lib / "thing.py").write_text("x = 1\n", encoding="utf-8")
+        _git(lib, "commit", "-qam", "clean")
+        _git(lib, "tag", "v1.2.4")
+        react = _repo(tmp_path / "b").rename(tmp_path / "stapel-react")
+        for name, body in (("one-react", "zyxcorp"), ("two-react", "clean")):
+            (react / "packages" / name).mkdir(parents=True)
+            (react / "packages" / name / "package.json").write_text(
+                json.dumps({"name": f"@stapel/{name}"}), encoding="utf-8")
+            (react / "packages" / name / "index.ts").write_text(body, encoding="utf-8")
+        _git(react, "add", "-A")
+        _git(react, "commit", "-q", "-m", "packages")
+        for name in ("one-react", "two-react"):
+            _git(react, "tag", f"@stapel/{name}@0.1.0")
+        with zipfile.ZipFile(tmp_path / "thing.whl", "w") as wheel:
+            wheel.writestr("thing.py", "# zyxcorp")
+        with tarfile.open(tmp_path / "thing.tar.gz", "w:gz") as sdist:
+            sdist.add(tmp_path / "private-names", "thing/notes.txt")
+        (tmp_path / "f").write_text(
+            "stapel-thing@1.2.3\nstapel-thing==1.2.4\n@stapel/one-react@0.1.0\n"
+            "@stapel/two-react@0.1.0\nthing.whl\nthing.tar.gz\nstapel-thing\n", encoding="utf-8")
+        monkeypatch.setenv("SIBLING_ROOT", str(tmp_path))
+        assert main(["--selftest", str(tmp_path / "f")]) == 1
+        out = capsys.readouterr().out
+        assert [line.split(":")[0] for line in out.splitlines()[:-1]] == [
+            "fixture on line 2", "fixture on line 4", "fixture on line 7"]

@@ -1,0 +1,3 @@
+# Places known to hold a listed (invented) name, one per line.
+note.txt
+second.txt   # the other entry
