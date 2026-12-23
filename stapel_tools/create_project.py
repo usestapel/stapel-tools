@@ -515,8 +515,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Tasks & kanban boards",
         "default": False,
-        "pin": "0.4.1",
-        "ahead_of_pypi": False,  # PyPI 0.4.1 @ 2026-11-20 (pip index versions)
+        "pin": "0.5.0",
+        "ahead_of_pypi": False,  # PyPI 0.5.0 @ 2026-12-23 (pypi.org JSON)
         "http": True,
         "url_prefix": "tasks/",
         # attributes is a SOFT/optional seam here (features.py: import guarded
@@ -544,8 +544,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Video calls (rooms, lobby, LiveKit-backed by default)",
         "default": False,
-        "pin": "0.14.2",
-        "ahead_of_pypi": False,  # PyPI 0.14.2 @ 2026-12-17 (pip index versions)
+        "pin": "0.15.0",
+        "ahead_of_pypi": False,  # PyPI 0.15.0 @ 2026-12-23 (pypi.org JSON)
         "http": True,
         "url_prefix": "video/",
         # The lobby socket speaks the realtime v1 envelope (hard dependency).
