@@ -61,7 +61,7 @@ class TestEADDR001Violations:
 
     def test_fix_removes_the_finding(self):
         """Same file, address replaced by the compose-DNS name — the fix
-        that actually shipped for eil meet's nginx/prod.conf."""
+        that actually shipped for the project's nginx/prod.conf."""
         broken = "set $livekit_upstream 172.17.0.1:7880;\n"
         fixed = "set $livekit_upstream ${LIVEKIT_UPSTREAM};\n"
         assert _lint(broken) != []
@@ -84,9 +84,9 @@ class TestEADDR001LegitimateForms:
         assert _lint("listen 0.0.0.0:80;\n") == []
 
     def test_public_ip_out_of_scope(self):
-        # node_ip: 91.193.43.65 — the SECOND incident family (v1/v2 §4/§5);
+        # node_ip: 203.0.113.10 — the SECOND incident family (v1/v2 §4/§5);
         # EADDR001 is deliberately RFC1918-only.
-        assert _lint("node_ip: 91.193.43.65\n") == []
+        assert _lint("node_ip: 203.0.113.10\n") == []
 
     def test_host_gateway_sentinel_never_matches(self):
         assert _lint("LIVEKIT_UPSTREAM=@host-gateway:7880\n") == []

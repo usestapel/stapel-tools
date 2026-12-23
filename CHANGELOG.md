@@ -2614,8 +2614,8 @@ and a handler wrapper configured in settings (that half is
 `stapel_core.error_envelope.W001`, stapel-core 0.61.1, which reads the running
 deployment's effective `EXCEPTION_HANDLER` from inside the process).
 
-**Fleet sweep before release:** every repo under `/Users/apple/Projects` —
-one hit, `stapel-studio/.vendor/stapel-cdn/views.py:1232`, a vendored snapshot
+**Fleet sweep before release:** every repo of the workspace —
+one hit, in a consumer's vendored copy of `stapel-cdn/views.py`, a snapshot
 of stapel-cdn taken before 0.20.0 that still carries the defect verbatim.
 Zero defects in the live trees, and the one legitimate case
 (stapel-workspaces) correctly silent.
@@ -3854,9 +3854,9 @@ commits:
 | `4f1bd8d` (0.8.0) | none | 0 |
 
 **Fleet sweep** — every `stapel-*` repo, plus a client backend and
-both client fleets: **one** hit, `stapel-studio/.vendor/stapel-listings/views.py:161`
+both client fleets: **one** hit, in a consumer's vendored copy of `stapel-listings/views.py`
 — a build-time snapshot (gitignored, staged by `make vendor`) still pinned at
-listings 0.7.1, i.e. the studio image would ship the pre-fix probe until it is
+listings 0.7.1, i.e. that consumer's image would ship the pre-fix probe until it is
 re-vendored. Outside the named sweep, the legacy `marketplace-backend` carries
 the ancestor of the same endpoint at `marketplace-catalog/ads/views.py:170`
 (`Ad.all_objects`, `AdStatusSerializer` with `owner_id`) — the origin
@@ -6057,7 +6057,7 @@ exclusion was paid for by a class of hit that was not a defect: 11 ×
 `getattr(mod, "__version__")` on a statically imported optional dependency
 (a client backend); 5 × `apps.is_installed("django.contrib.*")`, which asks
 whether the host turned admin on — configuration, not topology (`stapel-core`,
-`stapel-recordings`); 4 × sibling repos checked into `stapel-studio/.vendor/`,
+`stapel-recordings`); 4 × sibling repos checked into a consumer's `.vendor/`,
 linted as if they were that project's code; and everything the manifest pins
 (`pyvips` behind `stapel-cdn`'s `images` extra, `stapel_core.django.taskstore`
 from `stapel-recordings`, `meeteval==0.4.3` from a client backend). Two more

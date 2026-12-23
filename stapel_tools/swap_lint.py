@@ -143,8 +143,8 @@ each exclusion paid for by a class of hit that was not a defect:
 
 * ``tests/`` and ``test_*.py`` — fixtures deliberately resolve fake and
   foreign paths; ``migrations/`` — a migration names other apps by design;
-  ``.vendor/``/``vendored/`` — whole sibling repos checked in (4 hits,
-  ``stapel-studio``), where "ours" is computed for the wrong distribution.
+  ``.vendor/``/``vendored/`` — whole sibling repos checked in (4 hits
+  in one consumer), where "ours" is computed for the wrong distribution.
 * ``getattr(mod, "__dunder__")`` — a version probe on a statically imported
   optional dependency (11 hits, a client backend). A dunder is the module
   protocol, present on every module, never a private symbol of another

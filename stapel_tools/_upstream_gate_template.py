@@ -3,7 +3,7 @@ _upstream_gate_template — the canonical env-address-class-v2 upstream
 reachability gate script (docs/pending/env-address-class-v2.md §3.4),
 exported as data so the SAME script text ships to every consumer: EADDR002's
 fix message (env_address_lint.py), the scaffold (once a project adds a
-host-network dependency), and eil meet's own nginx/40-upstream-gate.sh.
+host-network dependency), and a project's own nginx/40-upstream-gate.sh.
 
 Verified live (not by inspection) against real containers before being
 frozen here: nginx starts with the target unreachable and the site stays up,

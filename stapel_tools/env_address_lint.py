@@ -6,7 +6,7 @@ v1's measurement and rule text survive into EADDR001 verbatim), in the
 ``stapel-nginx-cache-lint`` / ``stapel-config-lint`` idiom (rule codes,
 ``--json``, ``--strict``, exit 1 on any error).
 
-The incident this closes: ``eil meet``'s ``nginx/prod.conf`` carried
+The incident this closes: a deployed project's ``nginx/prod.conf`` carried
 ``set $livekit_upstream 172.17.0.1:7880`` — the gateway of Docker's DEFAULT
 bridge, not the gateway of the network the nginx container actually lived in.
 Docker recreated the server, the real network's gateway became ``172.18.0.1``,
@@ -93,7 +93,7 @@ EADDR003  (warning) An env-boundary proxy location (same classification as
 
 What this deliberately does NOT check
 --------------------------------------
-* Public IPs (``node_ip: 91.193.43.65``-shaped values) — a different,
+* Public IPs (``node_ip: 203.0.113.10``-shaped values) — a different,
   narrower incident family (v1/v2 §4/§5); RFC1918-only keeps false positives
   at zero, which is the property that let this rule survive contact with the
   real fleet at all.

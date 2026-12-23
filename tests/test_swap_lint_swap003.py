@@ -343,7 +343,7 @@ def test_test_fixtures_may_resolve_fake_and_foreign_paths(tmp_path):
 
 
 def test_a_vendored_checkout_is_another_distribution(tmp_path):
-    """``stapel-studio/.vendor/`` carries whole sibling repos. Linting them as
+    """A consumer's ``.vendor/`` carries whole sibling repos. Linting them as
     if they were this project's code re-reports every sibling's findings under
     the wrong distribution's name — four of the first thirty-four hits."""
     source = (
