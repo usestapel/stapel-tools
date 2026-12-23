@@ -1022,7 +1022,9 @@ stapel-exposure-lint --selftest ~/.stapel/exposure-selftest              # is th
 
 The names are private too, so the list is outside every repository:
 `$STAPEL_PRIVATE_NAMES_FILE` or `~/.stapel/private-names`, one name per line.
-`#` starts a comment and `!token` is an exception for that whole token.
+`#` starts a comment and `!token` is an exception for that whole token. The parts
+of an exception may be joined by `.`, `_`, `-` or nothing; a space or other
+punctuation is excused only where the exception itself has it.
 `$STAPEL_PRIVATE_NAMES_EXTRA_FILE` may add a second list with spelling variants.
 
 | Code | Found |
@@ -1035,18 +1037,31 @@ The names are private too, so the list is outside every repository:
 
 **Caught:** any case; separators inside the name (space, hyphen, underscore, dot,
 line break); accents; full-width letters; zero-width characters; Latin, Cyrillic
-and Greek look-alikes in either direction; `\uXXXX`, URL and HTML escapes.
+and Greek look-alikes in either direction; `\uXXXX`, URL and HTML escapes. A match
+written wholly in another alphabet counts only without separators the entry lacks:
+otherwise ordinary prose ("no team") spells names of the other alphabet.
 
-**Not caught:** transliterations and two-word names written differently, unless
-that spelling is listed; `\xNN` escapes, double URL-encoding, base64, digits for
-letters; a one-word name both glued to a preceding word and broken by a
-separator; commit author names; files that a pushed commit adds and a later one
-in the same push removes.
+**Not caught:**
+
+- transliterations and two-word names written differently, unless that spelling
+  is listed; digits for letters; small capitals and other exotic look-alike
+  alphabets (Armenian, Cherokee, phonetic letters);
+- a one-word name both glued to a preceding word and broken by a separator; a name
+  with HTML tags inside it;
+- `\xNN`, `\UXXXXXXXX`, `\u{…}` and octal escapes, JSON surrogate pairs, CSS
+  escapes, quoted-printable, double URL-encoding, base64, punycode domains;
+- UTF-16 text without a byte order mark (its NUL bytes make it a binary file);
+- commit author names; the message of a tag inside another tag; git notes, unless
+  `--strict` refuses their tree as unrecognised; files that a pushed commit adds
+  and a later one in the same push removes; commits already on another remote.
 
 **Skipped:** the content of binary files (by suffix, or a NUL byte in the first
 8192 bytes) and of vendored directories (`node_modules`, `dist`, ...). Their
 number is in the summary line and committed ones are still checked by name.
-There is no size limit: large files are read whole.
+There is no size limit: large files are read whole. A symbolic link is not
+followed; its name and target are checked. What cannot be read is exit 2 with
+`--strict`, `--require-names`, `--commits` and in CI, and git that does not answer
+is exit 2 always.
 
 **Output.** A finding never shows the name or the line, because logs are public.
 It gives the path and line, the kind of object, and the first 8 hex digits of the
@@ -1058,13 +1073,17 @@ one verdict line with counts.
 branch and tag at the pushed commit is checked. `--ref` names the pushed refs
 instead, and is needed to see a remote name that differs from the local one.
 
-**Without the list** `--pushed`, `--commits`, `--strict` and any CI run fail. A
+**Without the list** `--pushed`, `--commits`, `--strict` and any CI run fail. In a
+project classified as private, `--pushed` and `--commits` alone pass with a
+banner: the names belong there. A
 contributor who does not have it sets
 `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`, which lets the two hook modes pass with
 a banner. It is ignored when a list exists or `$STAPEL_PRIVATE_NAMES_FILE` is set,
-in CI, with `--require-names`, and when `origin` pushes to the `usestapel`
-organisation: push from a fork. A hook that does not find the command on `PATH`
-cannot be helped by the command; check that it is installed.
+in CI, with `--require-names`, and when any remote pushes to the `usestapel`
+organisation: push from a fork, and give a remote you only fetch from another push
+URL (`git remote set-url --push upstream no-push`). The generated pre-push hook
+refuses the push when the command is not on `PATH`; hooks written before 0.92.4
+skip the check then.
 
 **`--selftest FILE`** proves the list sees what is known to exist. Each line of
 FILE is a file, a directory, an archive (`.whl`, `.zip`, `.tar.gz`, `.tgz`), or a

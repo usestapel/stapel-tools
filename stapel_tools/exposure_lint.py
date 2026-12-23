@@ -41,7 +41,8 @@ its domain (``client.example``) and its repositories (``client-fleet``).
 NOT caught, so list the spelling as an entry of its own: transliterations
 into another alphabet, two-word names written differently (abbreviated,
 reordered). Not caught at all: ``\\xNN`` escapes, double URL-encoding,
-base64, digits written for letters, commit author names and addresses.
+base64, digits written for letters, commit author names and addresses, and
+what the README lists under "Not caught".
 
 What is scanned
 ---------------
@@ -52,7 +53,13 @@ file that is not UTF-16. Text that is not valid UTF-8 is scanned with the
 undecodable bytes replaced. Directories of installed or built files
 (``node_modules``, ``.venv``, ``dist``, ``build`` ...) are not opened. File
 names are checked for all of these except, in the working tree, files inside
-those directories. The summary line counts what was skipped.
+those directories. The summary line counts what was skipped. A symbolic link is
+not followed: its name and the text of its target are checked, as git stores
+them.
+
+What cannot be read is not a pass. A file or directory without read permission
+is exit 2 with ``--strict``, ``--require-names``, ``--commits`` and in CI, and a
+count in the summary line otherwise; git that does not answer is exit 2 always.
 
 What a finding prints
 ---------------------
@@ -90,6 +97,9 @@ checked. What that does to the EXIT CODE depends on where it runs:
 * ``--pushed`` and ``--commits`` (what hooks call), ``--strict``, ``--require-names``, and any
   run in CI: exit non-zero with ``EXP000``. A push that was not checked must
   not look like one that was.
+* ``--pushed`` and ``--commits`` in a project classified PRIVATE, outside CI
+  and without the two flags: the banner, exit 0. The names belong there, so
+  the missing list hid nothing.
 * A local run over the working tree: a banner on stderr, exit 0. A developer
   without the owner's list is not blocked from using the rest of the tool.
 * ``--allow-empty`` forces the local behaviour — an explicit, visible opt-out
@@ -104,11 +114,14 @@ prints the banner and exits 0. It is ignored
 * when ``$STAPEL_PRIVATE_NAMES_FILE`` is set, or the default file exists but
   cannot be used: that is a broken setup, not an absent list;
 * in CI, and with ``--require-names``;
-* when ``origin`` pushes to the ``usestapel`` organisation. A contributor
-  pushes to a fork; whoever pushes to the real repository needs the list.
+* when ANY remote, whatever it is called, pushes to the ``usestapel``
+  organisation, or git cannot say where the remotes push. A contributor's
+  clone pushes to a fork only; whoever can push to the real repository needs
+  the list. (A fork's clone that also fetches from the organisation gives that
+  remote another push URL: ``git remote set-url --push upstream no-push``.)
 
-So the variable cannot let a name into our own repositories from a clone of
-them, and a fork's changes are checked in CI and by the maintainer's push.
+The remotes are all it looks at: a push to a URL typed by hand is not seen. A
+fork's changes are checked in CI and by the maintainer's push.
 
 Checking the list itself
 ------------------------
@@ -261,6 +274,7 @@ def _empty_names_note() -> str:
         f"  why:  {why}\n"
         f"  A green run from here proves nothing. Restore the owner's list\n"
         f"  (one name per line) before pushing; a push refuses (EXP000).\n"
+        f"  outside contributors without the list: set {NO_LIST_ENV}=contributor\n"
         f"{bar}"
     )
 
@@ -462,8 +476,15 @@ def _unmatchable(names: Optional[list[str]]) -> int:
 
 
 def _pushes_to_the_org(project: Path) -> bool:
-    url = _git(project, ["remote", "get-url", "--push", "--all", "origin"]) or b""
-    return re.search(rb"(?i)[:/]usestapel/", url) is not None
+    """Whether any remote does; True as well when git cannot say."""
+    remotes = _git(project, ["remote"])
+    if remotes is None:
+        return True
+    for name in remotes.decode("utf-8", "surrogateescape").splitlines():
+        url = _git(project, ["remote", "get-url", "--push", "--all", name])
+        if url is None or re.search(rb"(?i)[:/]usestapel/", url):
+            return True
+    return False
 
 
 def no_list_allowed(project: Path) -> bool:
@@ -581,10 +602,15 @@ def classify(read, package_manifests: Iterable[str] = ()) -> Scope:
 
 
 def _read(path: Path) -> Optional[str]:
+    """The text of a manifest, None when there is none. One that is there but
+    cannot be read decides nothing: a public project must not pass as private."""
     try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+        return path.read_bytes().decode("utf-8", "replace")
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
         return None
+    except OSError:
+        raise ScanError("a file that decides whether the project is public "
+                        "cannot be read") from None
 
 
 def _pyproject_name(project: Path) -> Optional[str]:
@@ -639,10 +665,15 @@ def scope_note(scope: Scope) -> Optional[str]:
 
 
 def _walk(root: Path, scan: Scan) -> Iterable[Path]:
-    for dirpath, dirnames, filenames in os.walk(root):
+    """Every file, and every symbolic link whatever it points at."""
+    def unreadable(_: OSError) -> None:
+        scan.counts["unreadable"] += 1
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=unreadable):
         scan.counts["dirs"] += sum(1 for d in dirnames if d in _SKIP_DIRS and d != ".git")
         dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
-        for fname in sorted(filenames):
+        links = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
+        for fname in sorted(filenames + links):
             yield Path(dirpath) / fname
 
 
@@ -659,9 +690,10 @@ def lint_tree(project: Path, names: list[str], *, scan: Optional[Scan] = None) -
     for path in _walk(project, scan):
         relative = path.relative_to(project).as_posix()
         raw = None
-        if not _binary_name(relative):
+        link = path.is_symlink()
+        if link or not _binary_name(relative):
             try:
-                raw = path.read_bytes()
+                raw = os.fsencode(os.readlink(path)) if link else path.read_bytes()
             except OSError:
                 scan.label("EXP001", FILE_NAME, relative)
                 scan.counts["unreadable"] += 1
@@ -670,25 +702,37 @@ def lint_tree(project: Path, names: list[str], *, scan: Optional[Scan] = None) -
     return scan.findings[before:]
 
 
-_LOG_FORMAT = "--format=%H%x00%B%x1e"
+#: NUL is the one byte a commit message cannot hold.
+_LOG = ["log", "--no-show-signature", "--encoding=UTF-8", "--format=%H%x00%B%x00"]
 
 
 def _parse_log(out: bytes) -> list[tuple[str, str]]:
-    commits = []
-    for chunk in out.decode("utf-8", "replace").split("\x1e"):
-        chunk = chunk.strip("\n")
-        if chunk:
-            sha, _, message = chunk.partition("\x00")
-            commits.append((sha.strip(), message))
+    fields = out.decode("utf-8", "replace").split("\x00")
+    commits = [(sha.strip(), body) for sha, body in zip(fields[::2], fields[1::2])]
+    if fields[-1].strip() or not all(re.fullmatch("[0-9a-f]{40,64}", sha) for sha, _ in commits):
+        raise ScanError("the list of commits cannot be understood")
     return commits
+
+
+def _no_commits_yet(project: Path) -> bool:
+    """Whether this is a working repository whose HEAD has no commit."""
+    if _git(project, ["rev-parse", "--git-dir"]) is None:
+        return False
+    ref = (_git(project, ["symbolic-ref", "--quiet", "HEAD"]) or b"").decode(
+        "utf-8", "surrogateescape").strip()
+    if not ref or _git(project, ["rev-parse", "--verify", "--quiet", ref]) is not None:
+        return False
+    # a ref file git cannot read is a broken repository, not an empty one
+    file = _git(project, ["rev-parse", "--git-path", ref])
+    return file is not None and not os.path.lexists(project / os.fsdecode(file.rstrip(b"\n")))
 
 
 def _unpushed_commits(project: Path) -> list[tuple[str, str]]:
     """``(sha, message)`` for commits on HEAD that no remote ref contains."""
-    out = _git(project, ["log", _LOG_FORMAT, "HEAD", "--not", "--remotes"])
+    out = _git(project, [*_LOG, "HEAD", "--not", "--remotes"])
     if out is None:
-        if _git(project, ["rev-parse", "--verify", "--quiet", "HEAD"]) is None:
-            return []  # not a repository, or one without commits
+        if _no_commits_yet(project):
+            return []
         raise ScanError("the unpushed commits cannot be listed")
     return _parse_log(out)
 
@@ -721,6 +765,8 @@ def _git(project: Path, args: list[str], *, stdin: bytes = b"") -> Optional[byte
         proc = subprocess.run(
             ["git", *args], cwd=project, input=stdin,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
+            # what is pushed is the original object, not its local replacement
+            env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"},
         )
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -756,14 +802,12 @@ def _tree_paths(project: Path, sha: str) -> list[str]:
     ]
 
 
-def _blob(project: Path, sha: str, path: str) -> Optional[str]:
+def _blob(project: Path, sha: str, path: str) -> str:
+    """The text of a file known to be in the tree at *sha*."""
     out = _git(project, ["cat-file", "blob", f"{sha}:{path}"])
     if out is None:
-        return None
-    try:
-        return out.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+        raise ScanError("a pushed file cannot be read")
+    return out.decode("utf-8", "replace")
 
 
 def _blobs(project: Path, oids: list[str]) -> Iterable[bytes]:
@@ -849,11 +893,11 @@ def _range_commits(
 ) -> list[tuple[str, str]]:
     """``(sha, message)`` for the commits this push would publish."""
     # a new branch: everything on local_sha that no remote already holds
-    unpushed = ["log", _LOG_FORMAT, local_sha, "--not", "--remotes"]
+    unpushed = [*_LOG, local_sha, "--not", "--remotes"]
     if _is_zero(remote_sha):
         out = _git(project, unpushed)
     else:
-        out = _git(project, ["log", _LOG_FORMAT, f"{remote_sha}..{local_sha}"])
+        out = _git(project, [*_LOG, f"{remote_sha}..{local_sha}"])
         if out is None:
             # the remote sha is not an object here (a stale ref, a force-push
             # from elsewhere): fall back rather than check nothing
@@ -893,8 +937,12 @@ def lint_pushed(
     scan = scan or Scan(names or [])
     lint_tree_at(project, local_sha, names or [], scan=scan)
     _lint_messages(_range_commits(project, local_sha, remote_sha), scan)
-    if (_git(project, ["cat-file", "-t", local_sha]) or b"").strip() == b"tag":
-        body = (_git(project, ["cat-file", "tag", local_sha]) or b"").partition(b"\n\n")[2]
+    kind = _git(project, ["cat-file", "-t", local_sha])
+    tag = _git(project, ["cat-file", "tag", local_sha]) if kind and kind.strip() == b"tag" else b""
+    if kind is None or tag is None:
+        raise ScanError("the pushed tag cannot be read")
+    if tag:
+        body = tag.partition(b"\n\n")[2]
         scan.text("EXP002", TAG_MESSAGE, f"tag {local_sha[:10]}", body.decode("utf-8", "replace"))
     if refs is None and _is_zero(remote_sha):
         refs = _pushed_refs(project, local_sha)
@@ -990,7 +1038,7 @@ def _package_dir(checkout: Path, sha: str, name: str) -> Optional[str]:
     for path in _tree_paths(checkout, sha):
         if path.startswith("packages/") and path.count("/") == 2 and path.endswith("/package.json"):
             try:
-                if json.loads(_blob(checkout, sha, path) or "").get("name") == name:
+                if json.loads(_blob(checkout, sha, path)).get("name") == name:
                     return path.removesuffix("package.json")
             except (ValueError, AttributeError):
                 continue
@@ -1044,10 +1092,12 @@ def selftest(fixtures: Path, names: list[str], siblings: Path) -> tuple[int, lis
         scan = Scan(names)
         try:
             problem = _scan_fixture(target, fixtures.parent, siblings, scan)
-        except (OSError, ScanError, tarfile.TarError, zipfile.BadZipFile):
+        except Exception:  # noqa: BLE001 — its text may be a member's name
             problem = "cannot be read"
         if problem:
             failures.append(f"fixture on line {number}: NOT CHECKED, {problem}")
+        elif scan.counts["unreadable"]:
+            failures.append(f"fixture on line {number}: NOT CHECKED, part of it cannot be read")
         elif not scan.findings:
             failures.append(
                 f"fixture on line {number}: NOT FLAGGED — the list lacks a name "
@@ -1083,6 +1133,17 @@ stapel_tools.exposure_lint.
 
 
 def main(argv: Optional[list] = None) -> int:
+    """The command. An unexpected error is reported by its type alone: its text
+    and its traceback may hold what was scanned, or the list."""
+    try:
+        return _main(argv)
+    except Exception as exc:  # noqa: BLE001
+        print(f"stapel-exposure-lint: FAIL — internal error ({type(exc).__name__}); "
+              "nothing was verified", file=sys.stderr)
+        return 2
+
+
+def _main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="stapel-exposure-lint",
         description=_HELP,
@@ -1145,17 +1206,20 @@ def main(argv: Optional[list] = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.remote and not args.pushed:
+    push = args.pushed is not None
+    if push and not args.pushed.strip():
+        parser.error("--pushed needs a commit; an empty one would check nothing")
+    if args.remote and not push:
         parser.error("--remote requires --pushed")
-    if args.ref and not args.pushed:
+    if args.ref and not push:
         parser.error("--ref requires --pushed")
     if args.local_detail and _public_log():
         parser.error("--local-detail prints private names and is refused in CI")
     if args.local_detail and args.json:
         parser.error("--local-detail is for a person; it does not go into --json")
-    if args.selftest and (args.pushed or args.commits or args.json or args.allow_empty):
+    if args.selftest and (push or args.commits or args.json or args.allow_empty):
         parser.error("--selftest runs on its own")
-    if args.commits and args.pushed:
+    if args.commits and push:
         parser.error("--commits is the working-tree mode; --pushed covers EXP002")
     if (args.require_names or args.strict) and args.allow_empty:
         parser.error("--require-names/--strict and --allow-empty are mutually exclusive")
@@ -1176,7 +1240,7 @@ def main(argv: Optional[list] = None) -> int:
     empty = not _plain_names(names)
     scan = Scan(names or [], detail=args.local_detail)
     try:
-        if args.pushed:
+        if push:
             if _git(project, ["rev-parse", "--verify", "--quiet",
                               f"{args.pushed}^{{commit}}"]) is None:
                 # a gate that cannot read the commit must say so, not pass
@@ -1202,14 +1266,16 @@ def main(argv: Optional[list] = None) -> int:
             f"{broken} entry(ies) of the list hold no letter or digit and can never match",
         ))
     if empty:
-        hook = bool(args.pushed) or args.commits
+        asked = args.require_names or args.strict or _public_log()
         if names_state() == "variants-unusable":
             required = True
-        elif hook:
+        elif push or args.commits:
             required = args.require_names or not no_list_allowed(project)
+            if scope.kind == PRIVATE:
+                # the names belong in such a project; only an explicit demand fails
+                required = required and asked and not args.allow_empty
         else:
-            required = not args.allow_empty and (
-                args.require_names or args.strict or _public_log())
+            required = asked and not args.allow_empty
         if required:
             findings.append(Finding(
                 "<config>", 0, "EXP000",
@@ -1229,12 +1295,15 @@ def main(argv: Optional[list] = None) -> int:
                 "or the manifest the project is built from",
             ))
 
-    verdict = _verdict(findings, scan, checked=scope.public and not empty)
+    # an input that could not be read has no verdict
+    blind = bool(scan.counts["unreadable"]) and (
+        args.strict or args.require_names or args.commits or _public_log())
+    verdict = _verdict(findings, scan, checked=scope.public and not empty, blind=blind)
     if args.json:
         shown = without_locations(findings) if _public_log() else findings
         print(json.dumps(
             {
-                "ok": not findings,
+                "ok": not findings and not blind,
                 "errors": len(findings),
                 "warnings": 0,
                 "findings": [f.to_dict() for f in shown],
@@ -1253,7 +1322,7 @@ def main(argv: Optional[list] = None) -> int:
         for detail in scan.details:
             print(f"  detail: {detail}")
         print(verdict, file=sys.stderr)
-    return 1 if findings else 0
+    return 2 if blind else 1 if findings else 0
 
 
 def _run_selftest(fixtures: Path, names: Optional[list[str]], project: Path) -> int:
@@ -1271,19 +1340,22 @@ def _run_selftest(fixtures: Path, names: Optional[list[str]], project: Path) -> 
     return 1 if failures else 0
 
 
-def _verdict(findings: list[Finding], scan: Scan, *, checked: bool) -> str:
+def _verdict(findings: list[Finding], scan: Scan, *, checked: bool,
+             blind: bool = False) -> str:
     """One line that is safe in any log: rules, kinds and counts."""
     read = scan.counts
     parts = [f"{read['files']} files"]
     parts += [f"{read[k]} {label}" for k, label in (
         ("commits", "commit messages"), ("refs", "ref names"),
         ("binary", "binary files skipped"), ("vendored", "vendored files skipped"),
-        ("dirs", "vendored directories skipped"), ("unreadable", "files UNREADABLE"),
+        ("dirs", "vendored directories skipped"), ("unreadable", "files or directories UNREADABLE"),
     ) if read[k]]
     hits = Counter((f.rule, f.kind) for f in findings if f.kind)
     reasons = [f"{f.rule} {f.message}" for f in findings if not f.kind]
     reasons += [f"{rule} {n} in {kind}" for (rule, kind), n in sorted(hits.items())]
-    if findings:
+    if blind:
+        reasons.append("part of the input cannot be read, so there is no verdict")
+    if reasons:
         state = "FAIL — " + "; ".join(reasons)
     else:
         state = "OK — 0 exposures" if checked else "NOT CHECKED (no list, or not a public project)"

@@ -7,7 +7,9 @@ import pytest
 from stapel_tools.private_names import ListMissing, Names, load, strings
 
 CYRILLIC = "ромашкин"
-NAMES = Names(["Zyxcorp", "Vexo Plim", "acme", CYRILLIC], ["acme public licence"])
+#: Drawn like "noteam": ordinary Latin prose spells it across two words.
+SYLLABLES = "Потеам"
+NAMES = Names(["Zyxcorp", "Vexo Plim", "acme", CYRILLIC, SYLLABLES], ["acme public licence"])
 
 #: Spelling class -> texts that hold a listed name.
 FOUND = {
@@ -36,6 +38,7 @@ FOUND = {
 CLEAN = [
     "mac meets", "component", "network", "under the ACME Public Licence", "vexing plimsolls",
     "ромашка", "роман машкин", "асмеять", "zyx and corp", "",
+    "there is no team member", "no teams", "no-team", "no_team", "no\nteam", "а с м е",
 ]  # fmt: skip
 
 
@@ -48,6 +51,13 @@ def test_found(kind, text):
 @pytest.mark.parametrize("text", CLEAN)
 def test_clean(text):
     assert not NAMES.hit(text)
+
+
+def test_a_separator_in_another_script_only_where_the_entry_has_one():
+    assert NAMES.hit("noteam") and NAMES.hit("по теам") and NAMES.hit("no tеam")  # one Cyrillic e
+    assert NAMES.hit("ѵехо-рӏім") and not NAMES.hit("ѵе хо рӏім")
+    # what is refused does not hide a hit that overlaps it
+    assert Names(["анаана"]).find("aha ahaaha") == [(1, 0)]
 
 
 def test_an_exception_covers_only_itself():
@@ -139,3 +149,20 @@ def test_find_names_the_line_where_a_match_starts():
 ])
 def test_an_exception_covers_whole_tokens(text, hit):
     assert Names(["acme"], ["acme-widget"]).hit(text) is hit
+
+
+@pytest.mark.parametrize(("exception", "text", "hit"), [
+    ("kribs", "seen at Krib's fleet", True), ("kribs", "krib s", True), ("kribs", "k-ribs", True),
+    ("kribs", "the kribs.", False),
+    ("krib-kit", "at Krib. Kit of parts", True), ("krib-kit", "for Krib, kit it", True),
+    ("krib-kit", "Krib: kit", True), ("krib-kit", "at Krib\nKit list", True),
+    ("krib-kit", "at Krib.\nKit list", True), ("krib-kit", "krib kit", True),
+    ("krib-kit", "krib - kit", True), ("krib-kit", "krib/kit", True),
+    ("krib-kit", "krib-kit, KRIB_KIT, krib.kit, kribkit, krib\u2011kit", False),
+    ("krib-kit", "krib-\n# kit", False), ("krib-kit", "krib-kit-\npro", True),
+    ("krib kit", "krib kit, krib-kit, krib\n  kit", False), ("krib kit", "krib, kit", True),
+    ("krib/kit", "@krib/kit", False), ("krib/kit", "krib kit", True),
+    ("krib/kit", "krib, kit", True), ("krib, kit", "krib, kit", False),
+])
+def test_what_may_join_the_parts_of_an_exception(exception, text, hit):
+    assert Names(["krib"], [exception]).hit(text) is hit

@@ -438,7 +438,14 @@ def run_bounds_lint(project: Path) -> LinterReport:
 
 def run_exposure_lint(project: Path) -> LinterReport:
     notes: list[str] = []
-    findings = exposure_lint.lint_project(project, notes=notes)
+    scan = exposure_lint.Scan(exposure_lint.load_private_names() or [])
+    try:
+        findings = exposure_lint.lint_project(project, notes=notes, scan=scan)
+    except exposure_lint.ScanError as exc:
+        findings = [exposure_lint.Finding("<scope>", 0, "EXP000", f"{exc}; nothing was verified")]
+    if scan.counts["unreadable"]:
+        notes.append(f"stapel-exposure-lint: {scan.counts['unreadable']} files or directories "
+                     "cannot be read and were NOT CHECKED")
     errors, warnings = _count(findings)
     if exposure_lint._public_log():
         # a CI log is public: counts, never locations

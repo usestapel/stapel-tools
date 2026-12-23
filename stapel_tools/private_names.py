@@ -9,7 +9,11 @@ Cyrillic and Greek letters that look alike are equal, whichever of them is liste
 The list format is that of `stapel-exposure-lint`: a name per line, `#` starts a
 comment, `!text` is an exception. A second list may add spelling variants.
 An exception covers whole tokens only: `!acme-widget` excuses `acme-widget`, not
-`acme-widgets` and not `acme-widget.example`.
+`acme-widgets` and not `acme-widget.example`. Its parts may be joined by `.`, `_`,
+`-` or nothing, else only by what the exception itself has there: not `acme widget`.
+
+A match written wholly in another script than the entry is a coincidence of
+shapes more often than a disguise, so it must have no separator the entry lacks.
 
 Not recognised unless listed as a spelling of its own: transliterations and other
 differently written forms, `\\x` escapes, double URL-encoding, base64, digits
@@ -101,30 +105,36 @@ class _Fold(dict):
 
 
 _FOLD = _Fold()
-#: What may join the parts of one token: `acme-widget.example` is one.
-_JOINER = "\x00"
+#: Kinds of separator runs, for exceptions: what may join the parts of one token
+#: (`acme-widget.example` is one), other punctuation, punctuation with white space.
+_JOINER, _PUNCTUATION, _MIXED = "\x00", "\x01", "\x02"
+_JOINING = (".", "_", "-", "\u2010")
 
 
 class _Marked(_Fold):
-    """`_FOLD`, but with the joiners `.`, `_` and `-` told from other separators."""
+    """`_FOLD`, but with the kinds of separators told apart."""
 
     def __missing__(self, code: int) -> str:
         folded = _FOLD[code]
-        joins = folded == " " and unicodedata.normalize("NFKD", chr(code)) in (".", "_", "-")
-        self[code] = _JOINER if joins else folded
-        return self[code]
+        if folded == " " and not chr(code).isspace():
+            joins = unicodedata.normalize("NFKD", chr(code)) in _JOINING
+            folded = _JOINER if joins else _PUNCTUATION
+        self[code] = folded
+        return folded
 
 
 _MARKED = _Marked()
-_SEPARATORS = re.compile(rf"[ {_JOINER}]+")
+_MARKS = " " + _JOINER + _PUNCTUATION + _MIXED
+_SEPARATORS = re.compile(f"[{_MARKS}]+")
 
 
 def _marked(line: str) -> str:
-    """`normalise(line)`, with a separator run made of joiners alone kept apart."""
-    folded = _SEPARATORS.sub(
-        lambda m: _JOINER if " " not in m[0] else " ", line.translate(_MARKED)
+    """`normalise(line)`, with one mark for the kind of each separator run; runs
+    at the ends are kept."""
+    return _SEPARATORS.sub(
+        lambda m: m[0][0] if len(set(m[0])) == 1 else _MIXED if " " in m[0] else _PUNCTUATION,
+        line.translate(_MARKED),
     )
-    return folded.strip(" " + _JOINER)
 
 
 def normalise(text: str) -> str:
@@ -162,19 +172,45 @@ def _coarse(normal: str) -> str:
 
 
 def _letters(text: str) -> str:
-    return " ?".join(f"[{_PARTNERS[ch]}]" if ch in _PARTNERS else re.escape(ch) for ch in text)
+    return " ?".join(map(_letter, text))
+
+
+def _letter(ch: str) -> str:
+    return f"[{_PARTNERS[ch]}]" if ch in _PARTNERS else re.escape(ch)
 
 
 class _Name:
     def __init__(self, normal: str) -> None:
         self.coarse = _coarse(normal)
-        words = " ?".join(_letters(word).replace(" ?", "") for word in normal.split())
+        words = " ?".join("".join(map(_letter, word)) for word in normal.split())
         # As written, inside a longer word too; or spread over several words,
         # and then from the start of a word: "ac me", not "mac me".
         spread = _letters(normal.replace(" ", ""))
         self.pattern = re.compile(rf"(?:{words}|(?<!\S){spread})")
+        self.as_written = re.compile(words)
         self.scripts = {_script(ch) for ch in normal if ch.isalpha()}
         self.long = len(normal.replace(" ", "")) >= _LONG
+
+    def accepts(self, text: str, start: int, end: int) -> bool:
+        """Whether the match at `text[start:end]` is the name and no accident."""
+        match = text[start:end]
+        if not self.scripts or self.scripts & {_script(ch) for ch in match if ch.isalpha()}:
+            return True
+        # Written wholly in another script: "no team" looks like a Cyrillic word.
+        return bool(self.as_written.fullmatch(match)) and (self.long or _whole(text, start, end))
+
+
+def _exception(text: str) -> re.Pattern | None:
+    """An exception as a pattern over `_marked` text, for whole tokens."""
+    out = ""
+    for ch in _marked(text).strip(_MARKS):
+        if ch in _MARKS:
+            out += "[" + re.escape(_JOINER + ch) + "]?"
+        else:
+            out += _letter(ch)
+    # At its ends the text ends, or a separator that joins nothing.
+    edge = f"[^ {_PUNCTUATION}{_MIXED}]"
+    return re.compile(f"(?<!{edge}){out}(?!{edge})") if out else None
 
 
 class Names:
@@ -182,7 +218,7 @@ class Names:
         #: The names in the compared form, in list order: a match points here.
         self.entries = [n for n in dict.fromkeys(map(normalise, names)) if n]
         self._names = [_Name(n) for n in self.entries]
-        self._exceptions = [_Name(n) for n in dict.fromkeys(map(normalise, exceptions)) if n]
+        self._exceptions = [p for p in map(_exception, dict.fromkeys(exceptions)) if p]
         #: How many list files were read, and whether one of them held variants.
         self.files = 0
         self.variants = False
@@ -213,36 +249,30 @@ class Names:
         return sorted(found.items())
 
     def _locate(self, text: str, suspects: list[int], decode: bool) -> Iterator[tuple[int, int]]:
-        starts, numbers, parts, at = [], [], [], 0
+        starts, numbers, marked = [], [], ""
         for number, line in enumerate(text.splitlines(), 1):
-            part = _marked(_unescaped(line) if decode else line)
+            raw = _marked(_unescaped(line) if decode else line)
+            part = raw.strip(_MARKS)
             if part:
-                starts.append(at)
+                starts.append(len(marked))
                 numbers.append(number)
-                parts.append(part)
-                at += len(part) + 1
-        marked = " ".join(parts)
-        normal = marked.replace(_JOINER, " ")
-        allowed = [
-            m.span()
-            for e in self._exceptions
-            for m in e.pattern.finditer(normal)
-            if marked[max(m.start() - 1, 0) : m.start()] in ("", " ")
-            and marked[m.end() : m.end() + 1] in ("", " ")
-        ]
+                # A hyphen before the line break joins; other punctuation does not.
+                tail = raw[-1] if raw[-1] in _MARKS else " "
+                if tail == _JOINER and not line.endswith("-"):
+                    tail = _MIXED
+                marked += part + tail
+        marked = marked.rstrip(_MARKS)
+        normal = _SEPARATORS.sub(" ", marked)
+        allowed = [m.span() for e in self._exceptions for m in e.finditer(marked)]
         for entry in suspects:
-            name = self._names[entry]
-            for match in name.pattern.finditer(normal):
+            name, at = self._names[entry], 0
+            while match := name.pattern.search(normal, at):
                 start, end = match.span()
-                if any(a <= start and end <= b for a, b in allowed):
-                    continue
-                if (
-                    name.long
-                    or _whole(normal, start, end)
-                    # A short Cyrillic name looks like some Latin syllable, and the reverse.
-                    or name.scripts & {_script(ch) for ch in match[0] if ch.isalpha()}
-                    or not name.scripts
+                at = start + 1  # what is refused here may overlap what is not
+                if name.accepts(normal, start, end) and not any(
+                    a <= start and end <= b for a, b in allowed
                 ):
+                    at = end
                     yield numbers[bisect_right(starts, start) - 1], entry
 
 

@@ -558,6 +558,8 @@ class TestTheEmptyBanner:
         notes = []
         assert lint_project(_lib(tmp_path, body="acme\n"), notes=notes) == []
         banner = "\n".join(notes)
+        assert ("outside contributors without the list: set "
+                "STAPEL_EXPOSURE_LINT_NO_LIST=contributor") in banner
         assert "NOTHING VERIFIED" in banner
         assert why in banner
         assert str(path) in banner
@@ -820,6 +822,8 @@ class TestWithoutTheList:
                           ("git@github.com:someone/stapel-thing.git", 0)):
             _git(root, "config", "remote.origin.url", url)
             assert main(push) == code
+        _git(root, "remote", "remove", "origin")
+        assert main(push) == 0
         exposure_lint.DEFAULT_LIST.parent.mkdir()
         exposure_lint.DEFAULT_LIST.write_text("# empty\n", encoding="utf-8")
         assert main(push) == 1
@@ -827,6 +831,68 @@ class TestWithoutTheList:
         assert main(push) == 0
         _git(root, "commit", "-q", "--allow-empty", "-m", "at zyxcorp")
         assert main(push) == 1
+
+    @pytest.mark.parametrize("url", ["git@github.com:usestapel/stapel-thing.git",
+                                     "https://github.com/UseStapel/stapel-thing"])
+    def test_the_opt_out_asks_every_remote(self, root, monkeypatch, url):
+        """An organisation remote counts under any name, and by its PUSH url."""
+        monkeypatch.setenv(NO_LIST_ENV, "contributor")
+        push = [str(root), "--pushed", "HEAD"]
+        _git(root, "remote", "add", "gh", url)
+        assert main(push) == 1, "no origin, the organisation under another name"
+        _git(root, "remote", "add", "origin", "git@github.com:someone/stapel-thing.git")
+        assert main(push) == 1, "origin is a fork, a second remote is not"
+        _git(root, "remote", "set-url", "--push", "gh", "no-push")
+        assert main(push) == 0
+        _git(root, "remote", "set-url", "--push", "origin", url)
+        assert main(push) == 1, "fetches from the fork, pushes to the organisation"
+
+    @pytest.mark.parametrize("fails", ["remote", "get-url"])
+    def test_the_opt_out_is_refused_when_git_cannot_name_the_remotes(
+        self, root, monkeypatch, fails
+    ):
+        monkeypatch.setenv(NO_LIST_ENV, "contributor")
+        _git(root, "remote", "add", "origin", "git@github.com:someone/x.git")
+        _no_git(monkeypatch, lambda args: args[-1] == fails or fails in args[1:2])
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+
+    def test_the_opt_out_is_ignored_while_a_list_of_variants_is_set(
+        self, root, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv(NO_LIST_ENV, "contributor")
+        variants = tmp_path / "variants"
+        variants.write_text("zyxcorp\n", encoding="utf-8")
+        monkeypatch.setenv("STAPEL_PRIVATE_NAMES_EXTRA_FILE", str(variants))
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+
+    @pytest.mark.parametrize("mode", [["--pushed", "HEAD"], ["--commits"]])
+    def test_a_private_project_is_not_blocked(self, root, monkeypatch, capsys, mode):
+        """The names belong there; a machine without the list can still commit."""
+        (root / ".stapel-visibility").write_text("private\n", encoding="utf-8")
+        _git(root, "add", ".stapel-visibility")
+        _git(root, "commit", "-q", "-m", "private")
+        assert main([str(root), *mode]) == 0
+        assert "NOTHING VERIFIED" in capsys.readouterr().err
+        # as before, an explicit demand and CI still fail
+        assert main([str(root), *mode, "--strict"]) == 1
+        assert main([str(root), *mode, "--require-names"]) == 1
+        monkeypatch.setenv("CI", "true")
+        assert main([str(root), *mode]) == 1
+        assert main([str(root), *mode, "--allow-empty"]) == 0
+
+    def test_an_unrecognised_project_is_blocked(self, root):
+        _git(root, "rm", "-q", "pyproject.toml")
+        _git(root, "commit", "-q", "-m", "bare")
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+
+    def test_ci_output_has_no_path_of_the_list(self, root, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("CI", "true")
+        for mode in ([], ["--json"], ["--pushed", "HEAD"]):
+            assert main([str(root), *mode]) == 1
+            out = capsys.readouterr()
+            assert "EXP000" in out.out and str(tmp_path) not in out.out + out.err
+        assert main([str(root), "--json"]) == 1
+        assert json.loads(capsys.readouterr().out)["notes"] == []
 
     def test_an_unusable_list_of_variants_always_fails(self, root, tmp_path, monkeypatch, capsys):
         monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
@@ -869,6 +935,44 @@ class TestSelftest:
         (tmp_path / "f").write_text(content, encoding="utf-8")
         assert main([str(tmp_path), "--selftest", str(tmp_path / "f")]) == 1
 
+    def _archive(self, tmp_path, monkeypatch, patch) -> Path:
+        """A zip whose only member is named after a list entry, then damaged."""
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        archive = tmp_path / "a.zip"
+        with zipfile.ZipFile(archive, "w") as out:
+            out.writestr("zyxcorp.txt", "zyxcorp")
+        raw = bytearray(archive.read_bytes())
+        for signature, offset in ((b"PK\3\4", 6), (b"PK\1\2", 8)):
+            patch(raw, raw.index(signature) + offset)
+        archive.write_bytes(raw)
+        (tmp_path / "f").write_text("a.zip\n", encoding="utf-8")
+        return tmp_path / "f"
+
+    @pytest.mark.parametrize("ci", [False, True])
+    @pytest.mark.parametrize(("field", "value"), [(0, 1), (2, 99)])
+    def test_a_member_that_cannot_be_read_is_not_named(
+        self, tmp_path, monkeypatch, capsys, field, value, ci
+    ):
+        """Encrypted (flag bit 0) and an unknown compression method (99)."""
+        def patch(raw, at):
+            raw[at + field] = value
+
+        fixtures = self._archive(tmp_path, monkeypatch, patch)
+        if ci:
+            monkeypatch.setenv("CI", "true")
+        assert main([str(tmp_path), "--selftest", str(fixtures)]) == 1
+        out = capsys.readouterr()
+        assert "zyxcorp" not in out.out + out.err
+        assert ("line 1: NOT CHECKED, cannot be read" in out.out) is not ci
+
+    def test_ci_gets_no_failure_lines(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        monkeypatch.setenv("CI", "true")
+        assert main(["--selftest", str(self.FIXTURES / "fixtures.txt")]) == 1
+        out = capsys.readouterr()
+        assert len(out.out.splitlines()) == 1 and "line 3" not in out.out + out.err
+        assert "2 fixture(s), 1 failure(s)" in out.out
+
     def test_no_list_or_no_file_fails(self, tmp_path, monkeypatch):
         monkeypatch.setenv(LIST_ENV, str(tmp_path / "absent"))
         assert main(["--selftest", str(self.FIXTURES / "fixtures.txt")]) == 1
@@ -904,3 +1008,180 @@ class TestSelftest:
         out = capsys.readouterr().out
         assert [line.split(":")[0] for line in out.splitlines()[:-1]] == [
             "fixture on line 2", "fixture on line 4", "fixture on line 7"]
+
+
+# ---------------------------------------------------------------------------
+# 0.92.4: what was not read is not a pass
+# ---------------------------------------------------------------------------
+
+
+def _no_git(monkeypatch, fails) -> None:
+    """git gives no answer to the calls whose arguments *fails* picks."""
+    real = exposure_lint._git
+    monkeypatch.setattr(exposure_lint, "_git", lambda project, args, **kw: (
+        None if fails(args) else real(project, args, **kw)))
+
+
+class TestWhatCannotBeRead:
+    @pytest.fixture(autouse=True)
+    def _list(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+
+    @pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0,
+                        reason="root reads everything")
+    @pytest.mark.parametrize("what", ["file", "directory"])
+    @pytest.mark.parametrize(("argv", "ci", "code"), [
+        ([], False, 0), (["--strict"], False, 2), (["--require-names"], False, 2),
+        (["--commits"], False, 2), ([], True, 2), (["--require-names"], True, 2),
+        (["--strict", "--json"], False, 2),
+    ])
+    def test_no_permission(self, tmp_path, monkeypatch, capsys, what, argv, ci, code):
+        root = _repo(tmp_path)
+        (root / "sub").mkdir()
+        (root / "sub" / "a.txt").write_text("zyxcorp\n", encoding="utf-8")
+        closed = root / "sub" if what == "directory" else root / "sub" / "a.txt"
+        if ci:
+            monkeypatch.setenv("CI", "1")
+        closed.chmod(0)
+        try:
+            assert main([str(root), *argv]) == code
+        finally:
+            closed.chmod(0o700)
+        out = capsys.readouterr()
+        if "--json" in argv:
+            report = json.loads(out.out)
+            assert report["ok"] is False and report["counts"]["unreadable"] == 1
+        else:
+            assert "1 files or directories UNREADABLE" in out.out + out.err
+            assert ("FAIL" in out.out + out.err) is bool(code)
+
+    @pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0,
+                        reason="root reads everything")
+    def test_an_unreadable_manifest_does_not_make_a_project_private(self, tmp_path):
+        root = _repo(tmp_path, body="zyxcorp\n")
+        (root / "package.json").write_text('{"name": "x"}', encoding="utf-8")
+        (root / "pyproject.toml").chmod(0)
+        try:
+            assert main([str(root), "--strict"]) == 2
+        finally:
+            (root / "pyproject.toml").chmod(0o600)
+
+    def test_a_manifest_that_is_not_utf8_still_decides(self, tmp_path):
+        root = _repo(tmp_path, body="zyxcorp\n")
+        with open(root / "pyproject.toml", "ab") as manifest:
+            manifest.write(b"# caf\xe9\n")
+        _git(root, "commit", "-qam", "latin-1")
+        assert main([str(root)]) == 1
+        assert main([str(root), "--pushed", "HEAD"]) == 1
+
+    def test_symbolic_links_are_read_not_followed(self, tmp_path):
+        root = _lib(tmp_path)
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        (outside / "notes.txt").write_text("zyxcorp\n", encoding="utf-8")
+        (root / "a-dir").symlink_to(outside)
+        (root / "a-file").symlink_to(outside / "notes.txt")
+        (root / "broken").symlink_to("nowhere")
+        assert main([str(root), "--strict"]) == 0
+        (root / "target").symlink_to("/srv/zyxcorp/x")
+        (root / "zyxcorp-dir").symlink_to(outside)
+        assert sorted((f.path[:10], f.kind) for f in lint_project(root)) == [
+            ("<file name", "file name"), ("target", "file content")]
+
+    @pytest.mark.parametrize(("argv", "fails"), [
+        (["--pushed", "HEAD"], lambda a: a[0] == "ls-tree"),
+        (["--pushed", "HEAD"], lambda a: a[:2] == ["cat-file", "--batch"]),
+        (["--pushed", "HEAD"], lambda a: a[:2] == ["cat-file", "blob"]),
+        (["--pushed", "HEAD"], lambda a: a[0] == "log"),
+        (["--pushed", "HEAD", "--remote", "b" * 40], lambda a: a[0] == "log"),
+        (["--pushed", "HEAD"], lambda a: a[0] == "for-each-ref"),
+        (["--pushed", "HEAD"], lambda a: a[:2] == ["cat-file", "-t"]),
+        (["--commits"], lambda a: a[0] == "log"),
+    ])
+    def test_a_git_that_does_not_answer(self, tmp_path, monkeypatch, capsys, argv, fails):
+        root = _repo(tmp_path)
+        assert main([str(root), *argv]) == 0
+        _no_git(monkeypatch, fails)
+        assert main([str(root), *argv]) == 2
+        assert "nothing was verified" in capsys.readouterr().err
+
+    def test_a_missing_blob(self, tmp_path, capsys):
+        """The object is gone: `cat-file --batch` answers "<id> missing", exit 0."""
+        root = _repo(tmp_path)
+        oid = _git(root, "rev-parse", "HEAD:thing.py")
+        (root / ".git" / "objects" / oid[:2] / oid[2:]).unlink()
+        assert main([str(root), "--pushed", "HEAD"]) == 2
+        assert "a pushed file cannot be read" in capsys.readouterr().err
+
+    def test_commits_without_a_working_git(self, tmp_path, monkeypatch):
+        root = _repo(tmp_path)
+        argv = [str(root), "--commits"]
+        assert main(argv) == 0
+        with monkeypatch.context() as refused:
+            refused.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+            refused.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+            refused.setenv("GIT_CONFIG_NOSYSTEM", "1")
+            assert main(argv) == 2
+        with monkeypatch.context() as absent:
+            absent.setenv("PATH", str(tmp_path))
+            assert main(argv) == 2
+        (root / ".git" / "refs" / "heads" / "main").write_text("garbage\n", encoding="utf-8")
+        assert main(argv) == 2
+
+    def test_commits_before_the_first_commit_and_outside_git(self, tmp_path):
+        root = _lib(tmp_path)
+        assert main([str(root), "--commits"]) == 2  # there is no repository to ask
+        _git(root, "init", "-q")
+        assert main([str(root), "--commits"]) == 0
+
+    def test_an_empty_sha_is_a_usage_error(self, tmp_path):
+        for sha in ("", " "):
+            with pytest.raises(SystemExit) as refused:
+                main([str(_repo(tmp_path / f"r{len(sha)}")), "--pushed", sha])
+            assert refused.value.code == 2
+
+    def test_a_replaced_object_is_not_what_is_pushed(self, tmp_path):
+        root = _repo(tmp_path, body="zyxcorp\n")
+        bad = _git(root, "rev-parse", "HEAD")
+        (root / "thing.py").write_text("x = 1\n", encoding="utf-8")
+        _git(root, "commit", "-q", "-a", "--amend", "-m", "clean")
+        _git(root, "replace", bad, "HEAD")
+        assert main([str(root), "--pushed", bad]) == 1
+
+    @pytest.mark.parametrize("argv", [["--commits"], ["--pushed", "HEAD"]])
+    def test_a_separator_byte_in_a_message_hides_nothing(self, tmp_path, argv):
+        root = _repo(tmp_path)
+        _git(root, "commit", "-q", "--allow-empty", "-m", "ok\n\x1eseen at zyxcorp")
+        _git(root, "commit", "-q", "--allow-empty", "-m", "next")
+        assert main([str(root), *argv]) == 1
+
+    @pytest.mark.parametrize("ci", [False, True])
+    def test_an_unexpected_error_shows_its_type_only(self, tmp_path, monkeypatch, capsys, ci):
+        def broken(self, text):
+            raise ValueError("while reading zyxcorp")
+
+        monkeypatch.setattr(exposure_lint.Names, "find", broken)
+        if ci:
+            monkeypatch.setenv("CI", "true")
+        assert main([str(_lib(tmp_path))]) == 2
+        out = capsys.readouterr()
+        assert "zyxcorp" not in out.out + out.err
+        assert "internal error (ValueError)" in out.err and "Traceback" not in out.err
+
+    def test_verify_says_so(self, tmp_path, monkeypatch):
+        from stapel_tools.verify import run_exposure_lint
+        root = _lib(tmp_path)
+        real = Path.read_bytes
+
+        def denied(name):
+            def read(path):
+                if path.name == name:
+                    raise PermissionError
+                return real(path)
+            return read
+
+        monkeypatch.setattr(Path, "read_bytes", denied("thing.py"))
+        report = run_exposure_lint(root)
+        assert report.errors == 0 and any("NOT CHECKED" in n for n in report.notes)
+        monkeypatch.setattr(Path, "read_bytes", denied("pyproject.toml"))
+        assert run_exposure_lint(root).errors == 1
