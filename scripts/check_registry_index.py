@@ -25,16 +25,29 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 
 from check_npm_peer_graph import declarations, pinned_specs  # noqa: E402
-from check_pypi_pins import _released_versions, distribution  # noqa: E402
+from check_pypi_pins import _released_versions, _yank_reason, distribution  # noqa: E402
 
 
-def npm_versions(package: str, spec: str) -> list[str]:
-    """The published versions of *package* that *spec* admits."""
+def npm_versions(package: str, spec: str, attempts: int = 3) -> list[str]:
+    """The published versions of *package* that *spec* admits. An index that
+    does not answer is asked again, as for PyPI."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return _ask_npm(package, spec)
+        except ConnectionError:
+            if attempt == attempts:
+                raise
+        time.sleep(2 * attempt)
+    raise ValueError("attempts must be positive")
+
+
+def _ask_npm(package: str, spec: str) -> list[str]:
     try:
         proc = subprocess.run(["npm", "view", f"{package}@{spec}", "version", "--json"],
                               capture_output=True, text=True, timeout=120, check=False)
@@ -44,8 +57,14 @@ def npm_versions(package: str, spec: str) -> list[str]:
         if "E404" in proc.stdout + proc.stderr:
             return []
         raise ConnectionError(f"npm view {package}: exit {proc.returncode}")
-    found = json.loads(proc.stdout) if proc.stdout.strip() else []
-    return [found] if isinstance(found, str) else found
+    try:
+        found = json.loads(proc.stdout) if proc.stdout.strip() else []
+    except ValueError:
+        raise ConnectionError(f"npm view {package}: the answer is not JSON") from None
+    found = [found] if isinstance(found, str) else found
+    if not isinstance(found, list):
+        raise ConnectionError(f"npm view {package}: the answer is not a list of versions")
+    return found
 
 
 def main() -> int:
@@ -59,13 +78,16 @@ def main() -> int:
             pypi += 1
             name = distribution(info)
             if info["pin"] not in _released_versions(name):
-                errors.append(f"IDX001 {key}: {name}=={info['pin']} is not on PyPI")
+                reason = _yank_reason(name, info["pin"])
+                state = "not on PyPI" if reason is None else (
+                    f"yanked on PyPI ({reason or 'no reason given'})")
+                errors.append(f"IDX001 {key}: {name}=={info['pin']} is {state}")
         for package, specs in sorted(pinned_specs(declarations()).items()):
             for spec, sources in sorted(specs.items()):
                 npm += 1
                 if not npm_versions(package, spec):
                     errors.append(f"IDX002 {package}@{spec} is not on npm ({', '.join(sources)})")
-    except ConnectionError as exc:
+    except (ConnectionError, json.JSONDecodeError) as exc:
         print(f"check-registry-index: no answer, nothing is proven ({exc})", file=sys.stderr)
         return 2
     for key, row in FRONTEND_REACT_LIBS.items():
