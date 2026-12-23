@@ -1311,7 +1311,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # ~/.stapel/private-names, outside every repo). A missing tool, a list
     # that resolves to zero names (EXP000, --strict) or a tree the lint cannot
     # classify (EXP003) refuses the push — a new machine once pushed through
-    # this stage having checked nothing. --ref: the name the remote will show.
+    # this stage having checked nothing. --ref: the name a NEW ref will have on
+    # the remote; that of an existing one is public already and stays updatable.
     if ! command -v stapel-exposure-lint >/dev/null 2>&1; then
         echo "REFUSING to push: stapel-exposure-lint is not on PATH (pip install stapel-tools)" >&2
         exit 1
@@ -1319,7 +1320,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     if [ -z "$remote_sha" ] || [ "$remote_sha" = "$zero" ]; then
         stapel-exposure-lint --strict --pushed "$local_sha" --ref "$remote_ref"
     else
-        stapel-exposure-lint --strict --pushed "$local_sha" --remote "$remote_sha" --ref "$remote_ref"
+        stapel-exposure-lint --strict --pushed "$local_sha" --remote "$remote_sha"
     fi
 
     # A RELEASE TAG may not be cut over stale contract artifacts.

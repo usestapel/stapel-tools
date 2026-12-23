@@ -1046,6 +1046,8 @@ otherwise ordinary prose ("no team") spells names of the other alphabet.
 - transliterations and two-word names written differently, unless that spelling
   is listed; digits for letters; small capitals and other exotic look-alike
   alphabets (Armenian, Cherokee, phonetic letters);
+- a name written wholly in letters of another alphabet and also split by a
+  separator the listed form does not have; list that spelling if it matters;
 - a one-word name both glued to a preceding word and broken by a separator; a name
   with HTML tags inside it;
 - `\xNN`, `\UXXXXXXXX`, `\u{…}` and octal escapes, JSON surrogate pairs, CSS
@@ -1060,8 +1062,15 @@ otherwise ordinary prose ("no team") spells names of the other alphabet.
 number is in the summary line and committed ones are still checked by name.
 There is no size limit: large files are read whole. A symbolic link is not
 followed; its name and target are checked. What cannot be read is exit 2 with
-`--strict`, `--require-names`, `--commits` and in CI, and git that does not answer
-is exit 2 always.
+`--strict`, `--require-names`, `--commits` and in CI. In a public project `--pushed`
+and `--commits` are also exit 2 when git is missing, refuses the repository or
+cannot read an object, and so is `--commits` outside a repository; in any other
+repository those modes are exit 2 when git cannot say where it pushes.
+
+**Which projects are checked.** A repository with any remote that pushes to the
+`usestapel` organisation is public, whatever its files say. Otherwise
+`.stapel-visibility`, `pyproject.toml`, `package.json` or the Gradle settings
+decide, and a private project is "not applicable".
 
 **Output.** A finding never shows the name or the line, because logs are public.
 It gives the path and line, the kind of object, and the first 8 hex digits of the
@@ -1074,8 +1083,8 @@ branch and tag at the pushed commit is checked. `--ref` names the pushed refs
 instead, and is needed to see a remote name that differs from the local one.
 
 **Without the list** `--pushed`, `--commits`, `--strict` and any CI run fail. In a
-project classified as private, `--pushed` and `--commits` alone pass with a
-banner: the names belong there. A
+project classified as private that pushes nowhere in the `usestapel` organisation,
+`--pushed` and `--commits` alone pass with a banner: the names belong there. A
 contributor who does not have it sets
 `STAPEL_EXPOSURE_LINT_NO_LIST=contributor`, which lets the two hook modes pass with
 a banner. It is ignored when a list exists or `$STAPEL_PRIVATE_NAMES_FILE` is set,

@@ -334,7 +334,8 @@ class TestPrePushScansWhatIsPushed:
         assert "stapel-exposure-lint is not on PATH" in refused.stdout + refused.stderr
 
     def test_the_name_the_remote_will_show_is_checked(self, tmp_path, monkeypatch):
-        """EXP004: `git push origin clean:named`, for a new ref and an existing one."""
+        """EXP004: `git push origin clean:named`. A remote branch that already has
+        such a name stays updatable: refusing would hide nothing."""
         _skip_unless_push_tools(exposure=True)
         _configured_names(tmp_path, monkeypatch, "zyxcorp")
         root = _repo_with_hook(tmp_path, visibility="public")
@@ -345,6 +346,12 @@ class TestPrePushScansWhatIsPushed:
         # the local name is not what is published
         _git(root, "branch", "zyxcorp-local")
         ok = _git(root, "push", "-q", "origin", "zyxcorp-local:refs/heads/fix")
+        assert ok.returncode == 0, ok.stdout + ok.stderr
+
+        bypass = _git(root, "push", "-q", "--no-verify", "origin", "main:refs/heads/zyxcorp-old")
+        assert bypass.returncode == 0, bypass.stderr
+        _git(root, "commit", "-q", "--allow-empty", "-m", "next")
+        ok = _git(root, "push", "-q", "origin", "main:refs/heads/zyxcorp-old")
         assert ok.returncode == 0, ok.stdout + ok.stderr
 
     def test_dirty_worktree_does_not_fail_a_clean_push(self, tmp_path, monkeypatch):

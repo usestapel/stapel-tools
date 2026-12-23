@@ -59,7 +59,11 @@ them.
 
 What cannot be read is not a pass. A file or directory without read permission
 is exit 2 with ``--strict``, ``--require-names``, ``--commits`` and in CI, and a
-count in the summary line otherwise; git that does not answer is exit 2 always.
+count in the summary line otherwise. In a public project ``--pushed`` and
+``--commits`` are exit 2 when git is missing, refuses the repository or cannot
+read an object, and ``--commits`` outside a repository is too. In any other
+repository, the modes above and ``--pushed`` are exit 2 when git cannot say where
+it pushes. Pipes, sockets and devices are never opened; they are counted.
 
 What a finding prints
 ---------------------
@@ -97,9 +101,10 @@ checked. What that does to the EXIT CODE depends on where it runs:
 * ``--pushed`` and ``--commits`` (what hooks call), ``--strict``, ``--require-names``, and any
   run in CI: exit non-zero with ``EXP000``. A push that was not checked must
   not look like one that was.
-* ``--pushed`` and ``--commits`` in a project classified PRIVATE, outside CI
-  and without the two flags: the banner, exit 0. The names belong there, so
-  the missing list hid nothing.
+* ``--pushed`` and ``--commits`` in a project classified PRIVATE none of whose
+  remotes pushes to the ``usestapel`` organisation, outside CI and without the
+  two flags: the banner, exit 0. The names belong there, so the missing list
+  hid nothing. When git cannot name the remotes, it fails like the others.
 * A local run over the working tree: a banner on stderr, exit 0. A developer
   without the owner's list is not blocked from using the rest of the tool.
 * ``--allow-empty`` forces the local behaviour — an explicit, visible opt-out
@@ -154,6 +159,11 @@ A project is recognised, in this order, by:
 4. ``settings.gradle.kts`` / ``settings.gradle`` — public when
    ``rootProject.name`` starts with ``stapel-``.
 
+Those are files, and an edit to one must not switch the check off. So a
+repository with ANY remote that pushes to the ``usestapel`` organisation is
+public whatever its files say, ``.stapel-visibility: private`` included; the
+files can only add to that.
+
 A recognised project that is not public (a client fleet, a studio checkout)
 is where the names are SUPPOSED to be; the lint answers "not applicable"
 there rather than failing a repository for containing its own name. A
@@ -202,6 +212,7 @@ import io
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -475,16 +486,24 @@ def _unmatchable(names: Optional[list[str]]) -> int:
     return sum(1 for n in _plain_names(names) if not normalise(n))
 
 
-def _pushes_to_the_org(project: Path) -> bool:
-    """Whether any remote does; True as well when git cannot say."""
+def _org_remote(project: Path) -> Optional[bool]:
+    """Whether any remote pushes to the organisation; None when git cannot say."""
     remotes = _git(project, ["remote"])
     if remotes is None:
-        return True
+        return None
     for name in remotes.decode("utf-8", "surrogateescape").splitlines():
         url = _git(project, ["remote", "get-url", "--push", "--all", name])
-        if url is None or re.search(rb"(?i)[:/]usestapel/", url):
+        if url is None:
+            return None
+        if re.search(rb"(?i)[:/]usestapel/", url):
             return True
     return False
+
+
+def _in_a_repository(project: Path) -> bool:
+    """Told from the files, for when git gives no answer."""
+    project = project.resolve()
+    return any(os.path.lexists(d / ".git") for d in (project, *project.parents))
 
 
 def no_list_allowed(project: Path) -> bool:
@@ -495,7 +514,7 @@ def no_list_allowed(project: Path) -> bool:
         and not os.environ.get(LIST_ENV)
         and not os.environ.get(EXTRA_ENV)
         and names_state() == "missing"
-        and not _pushes_to_the_org(project)
+        and _org_remote(project) is False
     )
 
 
@@ -585,8 +604,11 @@ def classify(read, package_manifests: Iterable[str] = ()) -> Scope:
         if _package_json_is_public(package):
             return Scope(PUBLIC, "package.json")
     for manifest in package_manifests:
+        text = read(manifest)
+        if text is None:
+            continue
         recognised = recognised or manifest
-        if _package_json_is_public(read(manifest)):
+        if _package_json_is_public(text):
             return Scope(PUBLIC, manifest)
     for settings in GRADLE_SETTINGS:
         text = read(settings)
@@ -601,11 +623,23 @@ def classify(read, package_manifests: Iterable[str] = ()) -> Scope:
     return Scope(UNRECOGNISED, "")
 
 
+def _widened(project: Path, scope: Scope) -> Scope:
+    """The remote decides, the files only add: see "Scope"."""
+    if not scope.public and _org_remote(project):
+        return Scope(PUBLIC, "a remote of the usestapel organisation")
+    return scope
+
+
 def _read(path: Path) -> Optional[str]:
     """The text of a manifest, None when there is none. One that is there but
     cannot be read decides nothing: a public project must not pass as private."""
     try:
-        return path.read_bytes().decode("utf-8", "replace")
+        mode = path.stat().st_mode
+        if stat.S_ISREG(mode):
+            return path.read_bytes().decode("utf-8", "replace")
+        if stat.S_ISDIR(mode):
+            return None
+        raise OSError("not a file")
     except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
         return None
     except OSError:
@@ -624,18 +658,20 @@ def _package_json_public(path: Path) -> bool:
 def project_scope(project: Path) -> Scope:
     packages = project / "packages"
     manifests = []
-    if packages.is_dir():
-        manifests = sorted(
-            f"packages/{p.name}/package.json" for p in packages.iterdir()
-            if (p / "package.json").is_file()
-        )
-    return classify(lambda rel: _read(project / rel), manifests)
+    try:
+        manifests = sorted(f"packages/{p.name}/package.json" for p in packages.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    except OSError:
+        raise ScanError("the packages directory cannot be read") from None
+    return _widened(project, classify(lambda rel: _read(project / rel), manifests))
 
 
 def is_public_project(project: Path) -> bool:
     """A ``stapel-*`` distribution, a public ``@stapel/*`` package (or a
     monorepo whose ``packages/*`` contain one), a ``stapel-*`` Gradle build,
-    or a directory that declares itself public in ``.stapel-visibility``."""
+    a directory that declares itself public in ``.stapel-visibility``, or a
+    repository that pushes to the organisation."""
     return project_scope(project).public
 
 
@@ -693,6 +729,11 @@ def lint_tree(project: Path, names: list[str], *, scan: Optional[Scan] = None) -
         link = path.is_symlink()
         if link or not _binary_name(relative):
             try:
+                if not link and not stat.S_ISREG(path.lstat().st_mode):
+                    # a pipe would block for ever; there is nothing git could store
+                    scan.label("EXP001", FILE_NAME, relative)
+                    scan.counts["special"] += 1
+                    continue
                 raw = os.fsencode(os.readlink(path)) if link else path.read_bytes()
             except OSError:
                 scan.label("EXP001", FILE_NAME, relative)
@@ -715,9 +756,7 @@ def _parse_log(out: bytes) -> list[tuple[str, str]]:
 
 
 def _no_commits_yet(project: Path) -> bool:
-    """Whether this is a working repository whose HEAD has no commit."""
-    if _git(project, ["rev-parse", "--git-dir"]) is None:
-        return False
+    """Whether git works here and HEAD names a branch without a commit."""
     ref = (_git(project, ["symbolic-ref", "--quiet", "HEAD"]) or b"").decode(
         "utf-8", "surrogateescape").strip()
     if not ref or _git(project, ["rev-parse", "--verify", "--quiet", ref]) is not None:
@@ -842,7 +881,7 @@ def tree_scope(project: Path, sha: str, paths: Optional[list[str]] = None) -> Sc
     def read(rel: str) -> Optional[str]:
         return _blob(project, sha, rel) if rel in known else None
 
-    return classify(read, manifests)
+    return _widened(project, classify(read, manifests))
 
 
 def is_public_tree(project: Path, sha: str, paths: Optional[list[str]] = None) -> bool:
@@ -970,7 +1009,7 @@ def stale_hook_note(project: Path) -> Optional[str]:
     """
     hook = project / ".githooks" / "pre-push"
     try:
-        text = hook.read_text(encoding="utf-8")
+        text = hook.read_bytes().decode("utf-8", "replace")
     except OSError:
         return None
     if not _WORKTREE_HOOK_RE.search(text):
@@ -1254,6 +1293,9 @@ def _main(argv: Optional[list] = None) -> int:
             scope = project_scope(project.resolve())
             findings = lint_project(project, commits=args.commits, notes=notes,
                                     names=names, scope=scope, scan=scan)
+        gate = push or args.commits or args.strict or args.require_names or _public_log()
+        if gate and not scope.public and _org_remote(project) is None and _in_a_repository(project):
+            raise ScanError("git cannot say where this repository pushes")
     except ScanError as exc:
         print(f"stapel-exposure-lint: FAIL — {exc}; nothing was verified", file=sys.stderr)
         return 2
@@ -1271,7 +1313,7 @@ def _main(argv: Optional[list] = None) -> int:
             required = True
         elif push or args.commits:
             required = args.require_names or not no_list_allowed(project)
-            if scope.kind == PRIVATE:
+            if scope.kind == PRIVATE and _org_remote(project) is False:
                 # the names belong in such a project; only an explicit demand fails
                 required = required and asked and not args.allow_empty
         else:
@@ -1348,7 +1390,7 @@ def _verdict(findings: list[Finding], scan: Scan, *, checked: bool,
     parts += [f"{read[k]} {label}" for k, label in (
         ("commits", "commit messages"), ("refs", "ref names"),
         ("binary", "binary files skipped"), ("vendored", "vendored files skipped"),
-        ("dirs", "vendored directories skipped"), ("unreadable", "files or directories UNREADABLE"),
+        ("dirs", "vendored directories skipped"), ("special", "pipes, sockets or devices skipped"), ("unreadable", "files or directories UNREADABLE"),
     ) if read[k]]
     hits = Counter((f.rule, f.kind) for f in findings if f.kind)
     reasons = [f"{f.rule} {f.message}" for f in findings if not f.kind]

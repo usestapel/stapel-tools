@@ -438,11 +438,16 @@ def run_bounds_lint(project: Path) -> LinterReport:
 
 def run_exposure_lint(project: Path) -> LinterReport:
     notes: list[str] = []
-    scan = exposure_lint.Scan(exposure_lint.load_private_names() or [])
+    scan = exposure_lint.Scan([])
     try:
+        scan = exposure_lint.Scan(exposure_lint.load_private_names() or [])
         findings = exposure_lint.lint_project(project, notes=notes, scan=scan)
     except exposure_lint.ScanError as exc:
         findings = [exposure_lint.Finding("<scope>", 0, "EXP000", f"{exc}; nothing was verified")]
+    except Exception as exc:  # noqa: BLE001 — its text may hold a path or a name
+        findings = [exposure_lint.Finding(
+            "<scope>", 0, "EXP000",
+            f"internal error ({type(exc).__name__}); nothing was verified")]
     if scan.counts["unreadable"]:
         notes.append(f"stapel-exposure-lint: {scan.counts['unreadable']} files or directories "
                      "cannot be read and were NOT CHECKED")

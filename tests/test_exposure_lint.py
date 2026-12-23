@@ -1200,3 +1200,176 @@ class TestWhatCannotBeRead:
         assert report.errors == 0 and any("NOT CHECKED" in n for n in report.notes)
         monkeypatch.setattr(Path, "read_bytes", denied("pyproject.toml"))
         assert run_exposure_lint(root).errors == 1
+
+    def test_a_ref_to_a_lost_commit_is_not_an_empty_repository(self, tmp_path):
+        """Packed, so that no file of the ref's name is there to give it away."""
+        root = _repo(tmp_path)
+        sha = _git(root, "rev-parse", "HEAD")
+        _git(root, "pack-refs", "--all")
+        assert not (root / ".git" / "refs" / "heads" / "main").exists()
+        (root / ".git" / "objects" / sha[:2] / sha[2:]).unlink()
+        assert main([str(root), "--commits"]) == 2
+
+    @pytest.mark.parametrize("out", [b"not-a-sha\0body\0\n", b"a" * 40 + b"\0body\0\nrest"])
+    def test_a_log_that_makes_no_sense(self, out):
+        with pytest.raises(exposure_lint.ScanError):
+            exposure_lint._parse_log(out)
+        assert exposure_lint._parse_log(b"a" * 40 + b"\0body\0\n") == [("a" * 40, "body")]
+
+    def test_the_name_of_an_unreadable_file_is_checked(self, tmp_path, monkeypatch):
+        root = _lib(tmp_path)
+        (root / "zyxcorp.txt").write_text("x", encoding="utf-8")
+        real = Path.read_bytes
+
+        def read(path):
+            if path.name == "zyxcorp.txt":
+                raise PermissionError
+            return real(path)
+
+        monkeypatch.setattr(Path, "read_bytes", read)
+        assert [f.kind for f in lint_project(root)] == ["file name"]
+
+    @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes")
+    def test_a_pipe_is_not_opened(self, tmp_path):
+        root = _lib(tmp_path)
+        os.mkfifo(root / "zyxcorp-pipe")
+        os.mkfifo(root / "pipe")
+        repo = Path(exposure_lint.__file__).parents[1]
+
+        def lint():
+            return subprocess.run(
+                [sys.executable, "-m", "stapel_tools.exposure_lint", str(root), "--strict"],
+                capture_output=True, text=True, timeout=30,
+                env={**os.environ, "PYTHONPATH": str(repo)})
+
+        done = lint()
+        assert done.returncode == 1 and "EXP001 1 in file name" in done.stderr
+        (root / "zyxcorp-pipe").unlink()
+        done = lint()
+        assert done.returncode == 0 and "1 pipes, sockets or devices skipped" in done.stderr
+        (root / "pyproject.toml").unlink()
+        os.mkfifo(root / "pyproject.toml")
+        assert lint().returncode == 2
+
+    def test_a_hook_that_is_not_utf8(self, tmp_path):
+        root = _repo(tmp_path)
+        (root / ".githooks").mkdir()
+        (root / ".githooks" / "pre-push").write_bytes(b"# caf\xe9\nstapel-exposure-lint .\n")
+        assert "WORKING TREE" in stale_hook_note(root)
+        assert main([str(root)]) == 0
+
+    @pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0,
+                        reason="root reads everything")
+    @pytest.mark.parametrize("closed", ["packages", "packages/zyxcorp-web"])
+    @pytest.mark.parametrize("ci", [False, True])
+    def test_an_unreadable_package_directory(self, tmp_path, monkeypatch, capsys, closed, ci):
+        """Python 3.14's `is_file()` says False there, 3.12's raises with the path."""
+        from stapel_tools.verify import run_exposure_lint
+        root = tmp_path / "mono"
+        package = root / "packages" / "zyxcorp-web"
+        package.mkdir(parents=True)
+        (package / "package.json").write_text('{"name": "@stapel/x"}', encoding="utf-8")
+        (root / "package.json").write_text('{"name": "root", "private": true}', encoding="utf-8")
+        if ci:
+            monkeypatch.setenv("CI", "true")
+        (root / closed).chmod(0)
+        try:
+            assert main([str(root), "--strict"]) == 2
+            report = run_exposure_lint(root)
+        finally:
+            (root / closed).chmod(0o700)
+        out = capsys.readouterr()
+        assert report.errors == 1
+        assert "zyxcorp" not in out.out + out.err + str(report.findings) + str(report.notes)
+
+    def test_verify_shows_no_text_of_an_unexpected_error(self, tmp_path, monkeypatch):
+        from stapel_tools.verify import run_exposure_lint
+
+        def broken(*args, **kwargs):
+            raise PermissionError(13, "denied", "/srv/zyxcorp")
+
+        monkeypatch.setattr(exposure_lint, "lint_project", broken)
+        report = run_exposure_lint(_lib(tmp_path))
+        assert report.errors == 1 and "zyxcorp" not in str(report.findings)
+        assert "PermissionError" in str(report.findings)
+
+
+#: Files that make a public library read as private, or as nothing at all.
+MISLEADING = {
+    "an earlier table": {"pyproject.toml": b'[tool.x]\nname = "x"\n[project]\nname = "stapel-x"\n'},
+    "a quoted key": {"pyproject.toml": b'[project]\n"name" = "stapel-x"\n'},
+    "a triple-quoted value": {"pyproject.toml": b'[project]\nname = """stapel-x"""\n'},
+    "another spelling": {"pyproject.toml": b'[project]\nname = "Stapel_x"\n'},
+    "a dynamic name": {"pyproject.toml": b'[project]\ndynamic = ["name"]\n'},
+    "broken TOML": {"pyproject.toml": b"[project\n"},
+    "UTF-16": {"pyproject.toml": '[project]\nname = "stapel-x"\n'.encode("utf-16")},
+    "JSON with a BOM": {"package.json": b'\xef\xbb\xbf{"name": "@stapel/x"}'},
+    "a trailing comma": {"package.json": b'{"name": "@stapel/x",}'},
+    "private npm root": {"package.json": b'{"name": "@stapel/x", "private": true}'},
+    "nested packages": {"package.json": b"{}", "libs/a/package.json": b'{"name": "@stapel/x"}'},
+    "declared private": {"pyproject.toml": b'[project]\nname = "stapel-x"\n',
+                         ".stapel-visibility": b"private\n"},
+    "no manifest": {"README": b"x\n"},
+}
+
+
+class TestTheRemoteDecides:
+    """A repository of the organisation is public whatever its files say."""
+
+    GATES = [["--pushed", "HEAD"], ["--commits"], ["--strict"], ["--require-names"],
+             ["--strict", "--pushed", "HEAD"], []]
+
+    def _of_the_org(self, tmp_path, files, remote="git@github.com:usestapel/x.git") -> Path:
+        root = tmp_path / "x"
+        root.mkdir()
+        for name, raw in {**files, "notes.txt": b"at zyxcorp\n"}.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(raw)
+        _git(root, "init", "-q", "-b", "main")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "init")
+        if remote:
+            _git(root, "remote", "add", "upstream", remote)
+        return root
+
+    @pytest.mark.parametrize("shape", MISLEADING)
+    def test_with_a_list_it_is_scanned(self, tmp_path, monkeypatch, capsys, shape):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        root = self._of_the_org(tmp_path, MISLEADING[shape])
+        for mode in self.GATES:
+            assert main([str(root), *mode]) == 1, mode
+            assert "EXP001" in capsys.readouterr().out
+        _git(root, "remote", "remove", "upstream")
+        assert main([str(root), "--pushed", "HEAD"]) == 0, "the shape no longer misleads"
+
+    @pytest.mark.parametrize("shape", MISLEADING)
+    def test_without_a_list_it_is_refused(self, tmp_path, monkeypatch, capsys, shape):
+        monkeypatch.setenv(LIST_ENV, str(tmp_path / "absent"))
+        root = self._of_the_org(tmp_path, MISLEADING[shape])
+        for mode in (["--pushed", "HEAD"], ["--commits"]):
+            assert main([str(root), *mode]) == 1
+            assert "EXP000" in capsys.readouterr().out
+
+    def test_a_fork_or_a_client_is_judged_by_its_files(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        root = self._of_the_org(tmp_path, MISLEADING["declared private"],
+                                "git@example.com:zyxcorp/x.git")
+        for mode in self.GATES:
+            assert main([str(root), *mode]) == 0
+        assert project_scope(root).kind == PRIVATE
+
+    @pytest.mark.parametrize("listed", [False, True])
+    def test_no_leniency_when_git_cannot_name_the_remotes(self, tmp_path, monkeypatch, listed):
+        monkeypatch.setenv(LIST_ENV, str(
+            _names_file(tmp_path, "zyxcorp") if listed else tmp_path / "absent"))
+        root = self._of_the_org(tmp_path, MISLEADING["declared private"])
+        _no_git(monkeypatch, lambda args: args[0] == "remote")
+        for mode in self.GATES[:-1]:
+            assert main([str(root), *mode]) == 2, mode
+        assert main([str(root)]) == 0
+
+    def test_verify_scans_it_too(self, tmp_path, monkeypatch):
+        from stapel_tools.verify import run_exposure_lint
+        monkeypatch.setenv(LIST_ENV, str(_names_file(tmp_path, "zyxcorp")))
+        root = self._of_the_org(tmp_path, MISLEADING["declared private"])
+        assert run_exposure_lint(root).errors == 1
