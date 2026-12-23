@@ -80,6 +80,7 @@
 - stapel-video 0.15.0 → 0.16.0 (renders `>=0.16.0,<0.17`): migrate before the new
   code serves requests. `MEDIA_BOUNDARY` is left undeclared, which keeps the old
   behaviour and warns at boot (`stapel_video.W011`); its changelog has the rollout.
+- Frontend pins raised to the packages npm serves: `@stapel/auth-react` 0.34.0, `@stapel/notifications-react` 0.16.0, `@stapel/search-react` 0.52.3, `@stapel/video-react` 0.5.0, `@stapel/core` 0.38.1, `@stapel/tokens-antd` 0.24.0, `@stapel/shell-react` 0.22.0, `@stapel/eslint-plugin` 0.22.1, `@stapel/tokens` 0.10.0.
 
 ### Added — `make index-check`
 

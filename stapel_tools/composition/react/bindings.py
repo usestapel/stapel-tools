@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.33.0",
+        version="0.34.0",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",
@@ -383,7 +383,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # session) and it opens the feed entry above.
     "notifications": ReactBinding(
         package="@stapel/notifications-react",
-        version="0.15.0",
+        version="0.16.0",
         provider="NotificationsProvider",
         create_runtime="createNotificationsRuntime",
         register_i18n="registerNotificationsI18n",
@@ -451,7 +451,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # No STAPEL_LIBS entry — see the dict docstring.
     "search": ReactBinding(
         package="@stapel/search-react",
-        version="0.52.2",
+        version="0.52.3",
         provider="SearchProvider",
         create_runtime="createSearchRuntime",
         register_i18n="registerSearchI18n",
@@ -462,7 +462,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "video": ReactBinding(
         package="@stapel/video-react",
-        version="0.4.1",
+        version="0.5.0",
         provider="VideoProvider",
         create_runtime="createVideoRuntime",
         register_i18n="registerVideoI18n",

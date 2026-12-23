@@ -1191,7 +1191,8 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.37.0 (2026-12-23): `npm view @stapel/core version` -> 0.37.0;
     # `@stapel/chat-react` 0.28.0 peers `>=0.37.0`.
     # 0.38.0 (2026-12-23): `npm view @stapel/core version` -> 0.38.0.
-    "@stapel/core": "0.38.0",
+    # 0.38.1 (2026-12-23): `npm view @stapel/core version` -> 0.38.1.
+    "@stapel/core": "0.38.1",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has
@@ -1235,7 +1236,10 @@ FRONTEND_REACT_ANTD_DEPS = {
     # the document runtime moved to `@stapel/core/dom` and is re-exported
     # unchanged; its `@stapel/core` peer floor is `>=0.32.0` (the pin above)
     # and it depends on `@stapel/tokens` ^0.9.0 (PUBLIC_DEV_DEPS).
-    "@stapel/tokens-antd": "0.23.0",
+    #
+    # 0.24.0 (2026-12-23): `npm view @stapel/tokens-antd version` -> 0.24.0;
+    # it depends on `@stapel/tokens` ^0.10.0 (PUBLIC_DEV_DEPS).
+    "@stapel/tokens-antd": "0.24.0",
 }
 
 # Scripted-fullstack navigation (P1) — router deps for the generated
@@ -1297,7 +1301,8 @@ FRONTEND_SHELL_REACT_PACKAGE = "@stapel/shell-react"
 # `shell-templates.json` ship (FRONTEND_SHELL_SLOTS_FLOOR below).
 # 0.20.1 (2026-11-05): `npm view @stapel/shell-react version` -> 0.20.1, the
 # patch with the shell cart icon (released with core 0.31.0).
-FRONTEND_SHELL_REACT_VERSION = "0.21.0"
+# 0.22.0 (2026-12-23): `npm view @stapel/shell-react version` -> 0.22.0.
+FRONTEND_SHELL_REACT_VERSION = "0.22.0"
 
 #: `--locale`: en (every pair's inlined floor) plus the locales every pair
 #: publishes a catalogue for (`<pkg>/i18n/<locale>`).

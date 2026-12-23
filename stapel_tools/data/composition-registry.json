@@ -203,7 +203,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/auth-react",
-          "version": "0.33.0",
+          "version": "0.34.0",
           "released": true,
           "entries": [
             "auth.login",
@@ -779,7 +779,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/notifications-react",
-          "version": "0.15.0",
+          "version": "0.16.0",
           "released": true,
           "entries": [
             "notifications.feed",
@@ -1197,7 +1197,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/search-react",
-          "version": "0.52.2",
+          "version": "0.52.3",
           "released": true,
           "entries": [
             "search.results",
@@ -1278,7 +1278,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/video-react",
-          "version": "0.4.1",
+          "version": "0.5.0",
           "released": true,
           "entries": [
             "video.rooms",

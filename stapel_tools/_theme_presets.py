@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-TOKENS_VERSION = "0.9.0"
+TOKENS_VERSION = "0.10.0"
 
 DEFAULT_THEME: dict = json.loads(r'''
 {
