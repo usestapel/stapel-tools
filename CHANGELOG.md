@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Upgrade — generated projects
+
+- An existing project gets the exemption by hand: add these two lines to
+  `frontend/pnpm-workspace.yaml` and commit them. If the file already has a
+  `minimumReleaseAgeExclude` list, add only the second line to it.
+
+  ```yaml
+  minimumReleaseAgeExclude:
+    - '@stapel/*'
+  ```
+
+### Fixed
+
+- Generated projects install on the day of a `@stapel/*` release. pnpm 11
+  refuses, under `--frozen-lockfile`, a lockfile entry published less than a
+  day ago (`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`), so an image build could
+  fail for 24 hours after each release of ours. `frontend/pnpm-workspace.yaml`
+  now exempts the `@stapel/*` scope through `minimumReleaseAgeExclude`; the
+  age rule is unchanged for every other dependency.
+
 ## [0.92.4] — 2026-12-23
 
 ### Upgrade — `stapel-exposure-lint`

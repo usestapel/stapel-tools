@@ -2092,9 +2092,18 @@ DOCKERFILE = DOCKERFILE_TEMPLATE.replace(
 # (ERR_PNPM_IGNORED_BUILDS). esbuild's postinstall fetches the binary Vite
 # runs, so without this entry the generated frontend neither installs nor
 # builds.
+#
+# pnpm 11 defaults `minimumReleaseAge` to a day and `--frozen-lockfile` holds
+# every lockfile entry to it (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION). Only our
+# own scope is exempt. Never write `minimumReleaseAge` here: an explicit value
+# also turns on strict mode for a plain `pnpm install`.
 PNPM_WORKSPACE_YAML = """\
 allowBuilds:
   esbuild: true
+# Stapel's own packages are released and consumed the same day.
+# pnpm's release-age rule stays in force for every other dependency.
+minimumReleaseAgeExclude:
+  - '@stapel/*'
 """
 
 README_MD = """\

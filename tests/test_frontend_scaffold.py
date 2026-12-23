@@ -2040,6 +2040,15 @@ class TestTheGeneratedProjectPassesItsOwnTierZero:
         assert f"pnpm@{SCAFFOLD_PNPM_VERSION}" in command
         assert "npm run" not in command and "--silent" not in command
 
+    def test_only_our_scope_is_exempt_from_pnpms_release_age_rule(self, tmp_path):
+        proj = _create(tmp_path, "app", "monolith", modules=["auth"])
+        workspace = yaml.safe_load(
+            (proj / "frontend" / "pnpm-workspace.yaml").read_text())
+        assert workspace["minimumReleaseAgeExclude"] == ["@stapel/*"]
+        # An explicit age (or strict flag) would make a plain `pnpm install`
+        # strict; the rule itself stays pnpm's default.
+        assert set(workspace) == {"allowBuilds", "minimumReleaseAgeExclude"}
+
 
 class TestDevSettingsSatisfyCoreConfigCheck:
     """stapel_core.config.E001 resolves required keys from os.environ, so the
