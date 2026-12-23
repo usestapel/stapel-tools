@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.92.2] — 2026-12-23
+
+Patch: new `stapel-command-lint` (CMD001/CMD002, warnings only) and registry
+and frontend pins brought up to PyPI and npm.
+
 ### Added — `stapel-command-lint`: CMD001/CMD002, one command name shipped by two apps
 
 Django runs the command of whichever app is listed first in `INSTALLED_APPS`
@@ -25,7 +30,8 @@ stapel-billing 0.29.1 and stapel-realtime 0.3.1 (patch floors). npm: `@stapel/co
 `@stapel/chat-react` 0.28.0, `@stapel/notifications-react` 0.15.0,
 `@stapel/listings-react` 0.43.2. Also stapel-workspaces 0.44.0
 (`>=0.44.0,<0.45`), stapel-gdpr 0.10.0 (`>=0.10.0,<0.11`) and stapel-cdn 0.35.1
-(patch floor). Generated projects move accordingly.
+(patch floor), stapel-tasks 0.5.0 (`>=0.5.0,<0.6`) and stapel-video 0.15.0
+(`>=0.15.0,<0.16`). Generated projects move accordingly.
 
 ### Fixed — `stapel-cdn-lint` flagged its own vocabulary
 
@@ -35,7 +41,6 @@ distribution is now read as the definition; a `sync_cdn_refs` call there, or
 the names anywhere else, are still reported. `make cdn-inversion` compares
 courses, cms and moderation with their released fixes (v0.2.0, v0.2.0,
 v0.10.1) instead of listing them as pending.
-
 
 ## [0.92.1] — 2026-12-22
 
