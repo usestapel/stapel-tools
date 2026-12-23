@@ -125,13 +125,14 @@ class _Marked(_Fold):
 
 _MARKED = _Marked()
 _MARKS = " " + _JOINER + _PUNCTUATION + _MIXED
-_SEPARATORS = re.compile(f"[{_MARKS}]+")
+_RUN = re.compile(f"[{_MARKS}]{{2,}}")
+_TO_SPACE = str.maketrans(dict.fromkeys(_MARKS, " "))
 
 
 def _marked(line: str) -> str:
     """`normalise(line)`, with one mark for the kind of each separator run; runs
     at the ends are kept."""
-    return _SEPARATORS.sub(
+    return _RUN.sub(
         lambda m: m[0][0] if len(set(m[0])) == 1 else _MIXED if " " in m[0] else _PUNCTUATION,
         line.translate(_MARKED),
     )
@@ -262,7 +263,7 @@ class Names:
                     tail = _MIXED
                 marked += part + tail
         marked = marked.rstrip(_MARKS)
-        normal = _SEPARATORS.sub(" ", marked)
+        normal = marked.translate(_TO_SPACE)
         allowed = [m.span() for e in self._exceptions for m in e.finditer(marked)]
         for entry in suspects:
             name, at = self._names[entry], 0

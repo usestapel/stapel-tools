@@ -1168,6 +1168,21 @@ class TestWhatCannotBeRead:
         assert "zyxcorp" not in out.out + out.err
         assert "internal error (ValueError)" in out.err and "Traceback" not in out.err
 
+    def test_a_selftest_fixture_read_in_part_is_a_failure(self, tmp_path, monkeypatch, capsys):
+        root = _lib(tmp_path, body="zyxcorp\n")
+        (tmp_path / "f").write_text("stapel-thing\n", encoding="utf-8")
+        assert main([str(root), "--selftest", str(tmp_path / "f")]) == 0
+        real = Path.read_bytes
+
+        def read(path):
+            if path.name == "pyproject.toml":
+                raise PermissionError
+            return real(path)
+
+        monkeypatch.setattr(Path, "read_bytes", read)
+        assert main([str(root), "--selftest", str(tmp_path / "f")]) == 1
+        assert "line 1: NOT CHECKED, part of it" in capsys.readouterr().out
+
     def test_verify_says_so(self, tmp_path, monkeypatch):
         from stapel_tools.verify import run_exposure_lint
         root = _lib(tmp_path)
