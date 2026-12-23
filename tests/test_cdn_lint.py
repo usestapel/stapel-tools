@@ -205,6 +205,23 @@ def test_cdn001_abstract_base_reported_once(tmp_path):
 # --------------------------------------------------------------------------- CDN002
 
 
+@pytest.mark.parametrize(
+    "distribution, rel, fires",
+    [
+        ("stapel-tools", "stapel_tools/cdn_lint.py", False),
+        ("stapel-tools", "stapel_tools/other.py", True),
+        ("stapel-posts", "stapel_tools/cdn_lint.py", True),
+    ],
+    ids=["the-vocabulary", "another-file", "another-distribution"],
+)
+def test_cdn002_skips_only_the_linters_own_vocabulary(tmp_path, distribution, rel, fires):
+    project = _tree(tmp_path, {
+        "pyproject.toml": f'[project]\nname = "{distribution}"\n',
+        rel: 'SYNC_NAMES = frozenset({"cdn.refs_sync"})\n',
+    }, library=False)
+    assert _rules(project) == ([("CDN002", rel, 1)] if fires else [])
+
+
 def test_cdn002_hand_rolled_registration(tmp_path):
     project = _tree(tmp_path, {
         "services.py": '''\
