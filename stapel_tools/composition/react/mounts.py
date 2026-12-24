@@ -279,6 +279,10 @@ REACT_MOUNTS: dict[str, dict] = {
     "reservations.detail": {"route_params": {"id": "number"}},
     "reservations.agenda": {},
     "reservations.schedule": {"route_params": {"id": "number"}},
+    # tasks-react 0.4.0: BoardsPane opens a board through `onOpenBoard`, so it
+    # is a container page; KanbanBoard takes the board id its address carries.
+    "tasks.boards": {"composite": "tasks.boards"},
+    "tasks.board": {"route_params": {"boardId": "string"}},
     "account.root": {"local": "AccountHome"},
     "admin.root": {"local": "AdminHome"},
 }

@@ -2,16 +2,57 @@
 
 ## [Unreleased]
 
+## [0.92.5] — 2026-12-24
+
 ### Upgrade — generated projects
 
-- An existing project gets the exemption by hand: add these two lines to
-  `frontend/pnpm-workspace.yaml` and commit them. If the file already has a
-  `minimumReleaseAgeExclude` list, add only the second line to it.
+- **The release-age exemption** is added by hand to an existing project: put
+  these two lines into `frontend/pnpm-workspace.yaml` and commit them. If the
+  file already has a `minimumReleaseAgeExclude` list, add only the second line.
 
   ```yaml
   minimumReleaseAgeExclude:
     - '@stapel/*'
   ```
+
+- **The new pins reach an existing project only when its pins are moved.** When
+  moving them:
+  - stapel-chat 0.20.0 (`>=0.20.0,<0.21`): read its Upgrade section first. It
+    adds the workspace boundary (`WORKSPACE_BOUNDARY`, on by itself where
+    stapel-workspaces is installed) and migrations 0014 and 0015, and its
+    rollout has a required order.
+  - `@stapel/core` 0.39.0 is the floor of several of the new pair releases, so
+    the frontend pins move together.
+  - `@stapel/billing-react` 0.16.0 types `checkout_url` and `portal_url` as
+    `string | null`; `@stapel/notifications-react` 0.17.0 passes on only web,
+    `mailto:`, `tel:` and path push links.
+- A project generated with `tasks` before this version has the backend only.
+  Its frontend does not gain the screens by itself.
+
+### Added
+
+- The `tasks` brick in the composition registry, delivered by
+  `@stapel/tasks-react` 0.4.0: `tasks.boards` (the board list, `tasks`) and
+  `tasks.board` (one board, `tasks/:boardId`). A generated project that selects
+  `tasks` mounts both; the list is a container page that opens a board at its
+  address.
+
+### Changed
+
+- Backend pins follow PyPI: stapel-core 0.107.0 → 0.107.6, stapel-auth 0.57.1 →
+  0.57.3, stapel-cdn 0.35.1 → 0.35.2, stapel-profiles 0.24.0 → 0.24.1,
+  stapel-workspaces 0.44.0 → 0.44.1, stapel-chat 0.19.1 → 0.20.0, stapel-docs
+  0.11.1 → 0.12.0, stapel-tasks 0.5.0 → 0.5.1, stapel-video 0.16.0 → 0.16.1,
+  stapel-search 0.18.5 → 0.18.6, stapel-moderation 0.10.1 → 0.10.3.
+- Frontend pins follow npm: `@stapel/core` 0.38.1 → 0.39.0,
+  `@stapel/shell-react` 0.22.0 → 0.22.1, `@stapel/auth-react` 0.34.0 → 0.35.0,
+  `@stapel/billing-react` 0.15.0 → 0.16.0, `@stapel/categories-react` 0.36.1 →
+  0.37.0, `@stapel/cdn-react` 0.11.0 → 0.11.1, `@stapel/chat-react` 0.28.0 →
+  0.30.0, `@stapel/gdpr-react` 0.4.2 → 0.4.3, `@stapel/listings-react` 0.43.2 →
+  0.43.3, `@stapel/moderation-react` 0.5.0 → 0.5.2,
+  `@stapel/notifications-react` 0.16.0 → 0.17.0, `@stapel/orders-react` 0.3.1 →
+  0.3.3, `@stapel/profiles-react` 0.27.2 → 0.27.3, `@stapel/recordings-react`
+  0.13.1 → 0.13.2, `@stapel/search-react` 0.52.3 → 0.52.4.
 
 ### Fixed
 

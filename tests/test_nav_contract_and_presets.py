@@ -259,6 +259,7 @@ class TestNewlyMirroredPairs:
         "calendar": ["calendar.month", "calendar.availability"],
         "forms": ["forms.list", "forms.builder", "forms.responses"],
         "recordings": ["recordings.list", "recordings.detail", "share.view"],
+        "tasks": ["tasks.boards", "tasks.board"],
         "workspaces": [
             "workspaces.list", "workspaces.settings", "workspaces.members",
             "workspaces.invitations", "workspaces.audit", "workspaces.invite",

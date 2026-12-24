@@ -3555,7 +3555,30 @@ def render_recordings_page_tsx(pairs: tuple = ()) -> str:
     ])
 
 
+def render_task_boards_page_tsx(pairs: tuple = ()) -> str:
+    """``src/pages/TaskBoardsPage.tsx`` — the board list, wired to the board
+    route. `BoardsPane` never navigates by itself (`onOpenBoard`)."""
+    return "\n".join([
+        "/** GENERATED — the board list; a board opens at its own address. */",
+        'import type { ReactElement } from "react";',
+        'import { useNavigate } from "react-router";',
+        'import { BoardsPane } from "@stapel/tasks-react/default";',
+        "",
+        "export function TaskBoardsPage(): ReactElement {",
+        "  const navigate = useNavigate();",
+        "  return (",
+        "    <BoardsPane",
+        "      onOpenBoard={(id) => navigate(id)}",
+        "      onBoardCreated={(board) => navigate(board.id)}",
+        "    />",
+        "  );",
+        "}",
+        "",
+    ])
+
+
 COMPOSITE_RENDERERS = {
+    "tasks.boards": render_task_boards_page_tsx,
     "feed.home": render_feed_home_page_tsx,
     "listings.compose": render_listing_compose_page_tsx,
     "recordings.list": render_recordings_page_tsx,

@@ -20,6 +20,7 @@
     "recordings",
     "reviews",
     "search",
+    "tasks",
     "video",
     "vocabularies",
     "workspaces",
@@ -135,6 +136,18 @@
       "id": "chat.conversations",
       "path": "chat",
       "brick": "chat",
+      "containerRoot": false
+    },
+    {
+      "id": "tasks.boards",
+      "path": "tasks",
+      "brick": "tasks",
+      "containerRoot": false
+    },
+    {
+      "id": "tasks.board",
+      "path": "tasks/:boardId",
+      "brick": "tasks",
       "containerRoot": false
     },
     {

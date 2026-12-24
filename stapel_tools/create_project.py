@@ -86,8 +86,8 @@ STAPEL_LIBS = {
         # 0.107.0: event store migration stapel_eventstore.0002 and the
         # stapel_eventstore.W001-W003 system checks (W003 warns on event-id
         # claims older than twice the retention).
-        "pin": "0.107.0",
-        "ahead_of_pypi": False,  # PyPI 0.107.0 @ 2026-12-17 (pip index versions)
+        "pin": "0.107.6",
+        "ahead_of_pypi": False,  # PyPI 0.107.6 @ 2026-12-24 (pypi.org JSON)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -116,8 +116,8 @@ STAPEL_LIBS = {
         # authorization server behind AUTH_OAUTH_SERVER (off; the scaffold does
         # not turn it on), one additive migration (0031). 0.57.0: lockout
         # tiers from LOCKOUT_THRESHOLDS / LOCKOUT_WINDOW (defaults unchanged).
-        "pin": "0.57.1",
-        "ahead_of_pypi": False,  # PyPI 0.57.1 @ 2026-12-17 (pip index versions)
+        "pin": "0.57.3",
+        "ahead_of_pypi": False,  # PyPI 0.57.3 @ 2026-12-24 (pypi.org JSON)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -147,8 +147,8 @@ STAPEL_LIBS = {
         # under its original name; .3gp/.m4v accepted; no migration.
         # 0.33.0: stapel_cdn.testing (sweep survival) and the dry-run
         # sweep probe; no migration, no new setting.
-        "pin": "0.35.1",
-        "ahead_of_pypi": False,  # PyPI 0.35.1 @ 2026-12-23 (pypi.org JSON)
+        "pin": "0.35.2",
+        "ahead_of_pypi": False,  # PyPI 0.35.2 @ 2026-12-24 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -179,8 +179,8 @@ STAPEL_LIBS = {
         # reads (SOCIAL_GRAPH_FUNCTION); a lower pin answers 503 on /feed.
         # 0.24.0: avatar is a CdnRefField (AlterField, no DDL); the
         # claim is registered on every write path.
-        "pin": "0.24.0",
-        "ahead_of_pypi": False,  # PyPI 0.24.0 @ 2026-12-16 (pypi.org JSON)
+        "pin": "0.24.1",
+        "ahead_of_pypi": False,  # PyPI 0.24.1 @ 2026-12-24 (pypi.org JSON)
         # The language catalogue (names + flags) a fresh app's settings screen
         # offers; empty until this runs (idempotent: fills only empty fields).
         "seed": ["python manage.py sync_languages"],
@@ -209,8 +209,8 @@ STAPEL_LIBS = {
         # axes; email invitations stay on, phone invitations, my invitations
         # and join codes default off; GET v1/capabilities. 0.43.1: migration
         # 0015 gives the invitation columns database defaults.
-        "pin": "0.44.0",
-        "ahead_of_pypi": False,  # PyPI 0.44.0 @ 2026-12-23 (pypi.org JSON)
+        "pin": "0.44.1",
+        "ahead_of_pypi": False,  # PyPI 0.44.1 @ 2026-12-24 (pypi.org JSON)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -383,8 +383,11 @@ STAPEL_LIBS = {
         # claim sync is gone (AlterField, no DDL, no setting).
         # 0.19.1: direct-message notifications (off), DIRECT_MESSAGE_AUTHORIZER,
         # groups of at most 50 others; no migration. 0.19.0 never reached PyPI.
-        "pin": "0.19.1",
-        "ahead_of_pypi": False,  # PyPI 0.19.1 @ 2026-12-23 (pypi.org JSON)
+        # 0.20.0: the workspace boundary (WORKSPACE_BOUNDARY, `auto` turns it
+        # on where workspaces is installed), checks W014-W018, migrations
+        # 0014-0015.
+        "pin": "0.20.0",
+        "ahead_of_pypi": False,  # PyPI 0.20.0 @ 2026-12-24 (pypi.org JSON)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -416,8 +419,10 @@ STAPEL_LIBS = {
         # the bare array plus `X-Docs-Has-More`), delegated read-only guards,
         # one additive migration (listing indexes). 0.11.1: every delegation
         # guard reads core's request-scoped context; floors stapel-core 0.103.0.
-        "pin": "0.11.1",
-        "ahead_of_pypi": False,  # PyPI 0.11.1 @ 2026-12-09 (pip index versions)
+        # 0.12.0: `render.render_pdf` behind the `[pdf]` extra; additive, no
+        # migration.
+        "pin": "0.12.0",
+        "ahead_of_pypi": False,  # PyPI 0.12.0 @ 2026-12-24 (pypi.org JSON)
         "http": True,
         "url_prefix": "docs/",
         "requires": [],
@@ -520,8 +525,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Tasks & kanban boards",
         "default": False,
-        "pin": "0.5.0",
-        "ahead_of_pypi": False,  # PyPI 0.5.0 @ 2026-12-23 (pypi.org JSON)
+        "pin": "0.5.1",
+        "ahead_of_pypi": False,  # PyPI 0.5.1 @ 2026-12-24 (pypi.org JSON)
         "http": True,
         "url_prefix": "tasks/",
         # attributes is a SOFT/optional seam here (features.py: import guarded
@@ -551,8 +556,8 @@ STAPEL_LIBS = {
         "default": False,
         # 0.16.0: an empty MEDIA_BOUNDARY keeps the behaviour of 0.15 and warns
         # (W011); `proxy` needs the operator's own proxy, so it is not emitted.
-        "pin": "0.16.0",
-        "ahead_of_pypi": False,  # PyPI 0.16.0 @ 2026-12-23 (pypi.org JSON)
+        "pin": "0.16.1",
+        "ahead_of_pypi": False,  # PyPI 0.16.1 @ 2026-12-24 (pypi.org JSON)
         "http": True,
         "url_prefix": "video/",
         # The lobby socket speaks the realtime v1 envelope (hard dependency).
@@ -569,8 +574,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Search index, facets, geo radius and ranking",
         "default": False,
-        "pin": "0.18.5",
-        "ahead_of_pypi": False,  # PyPI 0.18.5 @ 2026-12-17 (pip index versions)
+        "pin": "0.18.6",
+        "ahead_of_pypi": False,  # PyPI 0.18.6 @ 2026-12-24 (pypi.org JSON)
         "http": True,
         "url_prefix": "search/",
         "requires": ["attributes"],
@@ -586,8 +591,8 @@ STAPEL_LIBS = {
         "default": False,
         # 0.10.0: evidence media is claimed (Report/Verdict cdn_claim);
         # no schema change.
-        "pin": "0.10.1",
-        "ahead_of_pypi": False,  # PyPI 0.10.1 @ 2026-12-17 (pip index versions)
+        "pin": "0.10.3",
+        "ahead_of_pypi": False,  # PyPI 0.10.3 @ 2026-12-24 (pypi.org JSON)
         "http": True,
         "url_prefix": "moderation/",
         "requires": [],
@@ -1192,7 +1197,9 @@ FRONTEND_REACT_CORE_DEPS = {
     # `@stapel/chat-react` 0.28.0 peers `>=0.37.0`.
     # 0.38.0 (2026-12-23): `npm view @stapel/core version` -> 0.38.0.
     # 0.38.1 (2026-12-23): `npm view @stapel/core version` -> 0.38.1.
-    "@stapel/core": "0.38.1",
+    # 0.39.0 (2026-12-24): registry.npmjs.org `latest` -> 0.39.0; several
+    # pinned pairs peer `>=0.39.0`.
+    "@stapel/core": "0.39.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has
@@ -1302,7 +1309,8 @@ FRONTEND_SHELL_REACT_PACKAGE = "@stapel/shell-react"
 # 0.20.1 (2026-11-05): `npm view @stapel/shell-react version` -> 0.20.1, the
 # patch with the shell cart icon (released with core 0.31.0).
 # 0.22.0 (2026-12-23): `npm view @stapel/shell-react version` -> 0.22.0.
-FRONTEND_SHELL_REACT_VERSION = "0.22.0"
+# 0.22.1 (2026-12-24): registry.npmjs.org `latest` -> 0.22.1.
+FRONTEND_SHELL_REACT_VERSION = "0.22.1"
 
 #: `--locale`: en (every pair's inlined floor) plus the locales every pair
 #: publishes a catalogue for (`<pkg>/i18n/<locale>`).

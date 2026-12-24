@@ -216,6 +216,35 @@ BRICK_UI: dict[str, BrickUi] = {
             ),
         ),
     ),
+    "tasks": BrickUi(
+        key="tasks",
+        nav=(
+            NavEntrySpec(
+                id="tasks.boards",
+                label_key="tasks.nav.boards",
+                icon="profile",
+                path="tasks",
+                level="top",
+                parent_id=None,
+                menu_visible_default=True,
+                requires_auth=True,
+                order=30,
+                surface="member",
+            ),
+            NavEntrySpec(
+                id="tasks.board",
+                label_key="tasks.nav.board",
+                icon="apps",
+                path="tasks/:boardId",
+                level="top",
+                parent_id=None,
+                menu_visible_default=False,
+                requires_auth=True,
+                order=31,
+                surface="member",
+            ),
+        ),
+    ),
     "forms": BrickUi(
         key="forms",
         nav=(
@@ -972,6 +1001,8 @@ CONTAINER_PAGES: dict[str, CompositePage] = {
     # state only workspaces' selection holds); without, it belongs to its
     # owner (STAPEL_RECORDINGS["OWNERSHIP"] = "user").
     "recordings.list": CompositePage(entry_id="recordings.list", requires=(), optional=("workspaces",)),
+    # The board list leaves opening a board to its host (the route).
+    "tasks.boards": CompositePage(entry_id="tasks.boards", requires=()),
     "listings.compose": CompositePage(
         entry_id="listings.compose",
         requires=("categories", "cdn"),

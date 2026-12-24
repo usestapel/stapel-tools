@@ -73,6 +73,10 @@ REACT_COMPOSITE_PAGES: dict[str, dict] = {
         # The uploader's (and the list's) workspace: the selection's current one.
         "props": {"workspaces": ("workspaceId",)},
     },
+    "tasks.boards": {
+        "page": "TaskBoardsPage",
+        "props": {},
+    },
     "listings.compose": {
         "page": "ListingComposePage",
         # `geo` used to live in an `unwired` table instead, because there was

@@ -67,6 +67,10 @@
         "workspaces"
       ]
     },
+    "tasks.boards": {
+      "requires": [],
+      "optional": []
+    },
     "listings.compose": {
       "requires": [
         "categories",
@@ -203,7 +207,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/auth-react",
-          "version": "0.34.0",
+          "version": "0.35.0",
           "released": true,
           "entries": [
             "auth.login",
@@ -252,7 +256,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/billing-react",
-          "version": "0.15.0",
+          "version": "0.16.0",
           "released": true,
           "entries": [
             "account.billing"
@@ -333,7 +337,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/categories-react",
-          "version": "0.36.1",
+          "version": "0.37.0",
           "released": true,
           "entries": [
             "categories.catalog",
@@ -349,7 +353,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/cdn-react",
-          "version": "0.11.0",
+          "version": "0.11.1",
           "released": true,
           "entries": [],
           "embeds": []
@@ -375,7 +379,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/chat-react",
-          "version": "0.28.0",
+          "version": "0.30.0",
           "released": true,
           "entries": [
             "chat.conversations"
@@ -572,7 +576,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/gdpr-react",
-          "version": "0.4.2",
+          "version": "0.4.3",
           "released": true,
           "entries": [
             "account.privacy",
@@ -658,7 +662,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/listings-react",
-          "version": "0.43.2",
+          "version": "0.43.3",
           "released": true,
           "entries": [
             "listings.detail",
@@ -725,7 +729,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/moderation-react",
-          "version": "0.5.0",
+          "version": "0.5.2",
           "released": true,
           "entries": [
             "moderation.policy",
@@ -779,7 +783,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/notifications-react",
-          "version": "0.16.0",
+          "version": "0.17.0",
           "released": true,
           "entries": [
             "notifications.feed",
@@ -867,7 +871,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/orders-react",
-          "version": "0.3.1",
+          "version": "0.3.3",
           "released": true,
           "entries": [
             "orders.cart",
@@ -966,7 +970,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/profiles-react",
-          "version": "0.27.2",
+          "version": "0.27.3",
           "released": true,
           "entries": [
             "profiles.settings",
@@ -1037,7 +1041,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/recordings-react",
-          "version": "0.13.1",
+          "version": "0.13.2",
           "released": true,
           "entries": [
             "recordings.list",
@@ -1197,11 +1201,52 @@
       "platforms": {
         "react": {
           "package": "@stapel/search-react",
-          "version": "0.52.3",
+          "version": "0.52.4",
           "released": true,
           "entries": [
             "search.results",
             "search.ranking"
+          ],
+          "embeds": []
+        }
+      }
+    },
+    "tasks": {
+      "nav": [
+        {
+          "id": "tasks.boards",
+          "labelKey": "tasks.nav.boards",
+          "icon": "profile",
+          "path": "tasks",
+          "level": "top",
+          "parentId": null,
+          "menuVisibleDefault": true,
+          "requiresAuth": true,
+          "surface": "member",
+          "order": 30
+        },
+        {
+          "id": "tasks.board",
+          "labelKey": "tasks.nav.board",
+          "icon": "apps",
+          "path": "tasks/:boardId",
+          "level": "top",
+          "parentId": null,
+          "menuVisibleDefault": false,
+          "requiresAuth": true,
+          "surface": "member",
+          "order": 31
+        }
+      ],
+      "embeds": [],
+      "platforms": {
+        "react": {
+          "package": "@stapel/tasks-react",
+          "version": "0.4.0",
+          "released": true,
+          "entries": [
+            "tasks.boards",
+            "tasks.board"
           ],
           "embeds": []
         }

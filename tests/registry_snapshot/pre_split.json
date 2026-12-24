@@ -11,7 +11,7 @@
       ],
       [
        "version",
-       "0.34.0"
+       "0.35.0"
       ],
       [
        "provider",
@@ -682,7 +682,7 @@
       ],
       [
        "version",
-       "0.15.0"
+       "0.16.0"
       ],
       [
        "provider",
@@ -965,7 +965,7 @@
       ],
       [
        "version",
-       "0.36.1"
+       "0.37.0"
       ],
       [
        "provider",
@@ -1137,7 +1137,7 @@
       ],
       [
        "version",
-       "0.11.0"
+       "0.11.1"
       ],
       [
        "provider",
@@ -1164,7 +1164,7 @@
       ],
       [
        "version",
-       "0.28.0"
+       "0.30.0"
       ],
       [
        "provider",
@@ -1551,7 +1551,7 @@
       ],
       [
        "version",
-       "0.4.2"
+       "0.4.3"
       ],
       [
        "provider",
@@ -1991,7 +1991,7 @@
       ],
       [
        "version",
-       "0.43.2"
+       "0.43.3"
       ],
       [
        "static_peer_pairs",
@@ -2325,7 +2325,7 @@
       ],
       [
        "version",
-       "0.5.0"
+       "0.5.2"
       ],
       [
        "provider",
@@ -2647,7 +2647,7 @@
       ],
       [
        "version",
-       "0.16.0"
+       "0.17.0"
       ],
       [
        "provider",
@@ -2865,7 +2865,7 @@
       ],
       [
        "version",
-       "0.27.2"
+       "0.27.3"
       ],
       [
        "provider",
@@ -3309,7 +3309,7 @@
       ],
       [
        "version",
-       "0.13.1"
+       "0.13.2"
       ],
       [
        "provider",
@@ -3581,7 +3581,7 @@
       ],
       [
        "version",
-       "0.52.3"
+       "0.52.4"
       ],
       [
        "provider",
@@ -3738,6 +3738,178 @@
            [
             "order",
             11
+           ]
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   [
+    "tasks",
+    {
+     "__dict__": [
+      [
+       "package",
+       "@stapel/tasks-react"
+      ],
+      [
+       "version",
+       "0.4.0"
+      ],
+      [
+       "provider",
+       "TasksProvider"
+      ],
+      [
+       "create_runtime",
+       "createTasksRuntime"
+      ],
+      [
+       "register_i18n",
+       "registerTasksI18n"
+      ],
+      [
+       "nav",
+       {
+        "__list__": [
+         {
+          "__dict__": [
+           [
+            "id",
+            "tasks.boards"
+           ],
+           [
+            "labelKey",
+            "tasks.nav.boards"
+           ],
+           [
+            "icon",
+            "ProfileOutlined"
+           ],
+           [
+            "route",
+            {
+             "__dict__": [
+              [
+               "path",
+               "tasks"
+              ]
+             ]
+            }
+           ],
+           [
+            "component",
+            {
+             "__dict__": [
+              [
+               "export",
+               "BoardsPane"
+              ],
+              [
+               "subpath",
+               "default"
+              ]
+             ]
+            }
+           ],
+           [
+            "placement",
+            {
+             "__dict__": [
+              [
+               "level",
+               "top"
+              ]
+             ]
+            }
+           ],
+           [
+            "menuVisibleDefault",
+            true
+           ],
+           [
+            "requiresAuth",
+            true
+           ],
+           [
+            "surface",
+            "member"
+           ],
+           [
+            "order",
+            30
+           ]
+          ]
+         },
+         {
+          "__dict__": [
+           [
+            "id",
+            "tasks.board"
+           ],
+           [
+            "labelKey",
+            "tasks.nav.board"
+           ],
+           [
+            "icon",
+            "AppstoreOutlined"
+           ],
+           [
+            "route",
+            {
+             "__dict__": [
+              [
+               "path",
+               "tasks/:boardId"
+              ]
+             ]
+            }
+           ],
+           [
+            "component",
+            {
+             "__dict__": [
+              [
+               "export",
+               "KanbanBoard"
+              ],
+              [
+               "subpath",
+               "default"
+              ]
+             ]
+            }
+           ],
+           [
+            "placement",
+            {
+             "__dict__": [
+              [
+               "level",
+               "top"
+              ]
+             ]
+            }
+           ],
+           [
+            "menuVisibleDefault",
+            false
+           ],
+           [
+            "requiresAuth",
+            true
+           ],
+           [
+            "surface",
+            "member"
+           ],
+           [
+            "order",
+            31
            ]
           ]
          }
@@ -4857,7 +5029,7 @@
       ],
       [
        "version",
-       "0.3.1"
+       "0.3.3"
       ],
       [
        "provider",
@@ -6833,6 +7005,35 @@
     }
    ],
    [
+    "tasks.boards",
+    {
+     "__dict__": [
+      [
+       "composite",
+       "tasks.boards"
+      ]
+     ]
+    }
+   ],
+   [
+    "tasks.board",
+    {
+     "__dict__": [
+      [
+       "route_params",
+       {
+        "__dict__": [
+         [
+          "boardId",
+          "string"
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   [
     "account.root",
     {
      "__dict__": [
@@ -6918,6 +7119,29 @@
           }
          ]
         ]
+       }
+      ]
+     ]
+    }
+   ],
+   [
+    "tasks.boards",
+    {
+     "__dict__": [
+      [
+       "page",
+       "TaskBoardsPage"
+      ],
+      [
+       "pairs",
+       {
+        "__dict__": []
+       }
+      ],
+      [
+       "optional",
+       {
+        "__dict__": []
        }
       ]
      ]

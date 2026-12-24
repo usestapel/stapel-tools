@@ -14,7 +14,7 @@ from .binding import ReactBinding
 # pairs (stapel-react/packages/*-react), keyed by the SAME STAPEL_LIBS key so
 # a project's `--modules` selection drives BOTH sides by construction. Only
 # modules with an actual published pair are listed here; any other selected
-# lib (e.g. "currencies", "tasks") scaffolds a plain frontend with zero
+# lib (e.g. "agent") scaffolds a plain frontend with zero
 # wiring — see the React emitter (`composition/react/emitter.py`).
 #
 # ONE key here has no STAPEL_LIBS entry: "search". `@stapel/search-react` is
@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.34.0",
+        version="0.35.0",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",
@@ -155,7 +155,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # wallet is an account screen, never a tab of its own.
     "billing": ReactBinding(
         package="@stapel/billing-react",
-        version="0.15.0",
+        version="0.16.0",
         provider="BillingProvider",
         create_runtime="createBillingRuntime",
         register_i18n="registerBillingI18n",
@@ -179,7 +179,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "categories": ReactBinding(
         package="@stapel/categories-react",
-        version="0.36.1",
+        version="0.37.0",
         provider="CategoriesProvider",
         create_runtime="createCategoriesRuntime",
         register_i18n="registerCategoriesI18n",
@@ -194,7 +194,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.11.0",
+        version="0.11.1",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
@@ -207,7 +207,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # FRONTEND_IMAGE_VERSION 0.5.0 meets.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.28.0",
+        version="0.30.0",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -271,7 +271,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "gdpr": ReactBinding(
         package="@stapel/gdpr-react",
-        version="0.4.2",
+        version="0.4.3",
         provider="GdprProvider",
         create_runtime="createGdprRuntime",
         register_i18n="registerGdprI18n",
@@ -330,7 +330,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # cannot each carry "Post a listing".
     "listings": ReactBinding(
         package="@stapel/listings-react",
-        version="0.43.2",
+        version="0.43.3",
         provider="ListingsProvider",
         create_runtime="createListingsRuntime",
         register_i18n="registerListingsI18n",
@@ -368,7 +368,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # signed-out visitor may read (DSA transparency), off the menu.
     "moderation": ReactBinding(
         package="@stapel/moderation-react",
-        version="0.5.0",
+        version="0.5.2",
         provider="ModerationProvider",
         create_runtime="createModerationRuntime",
         register_i18n="registerModerationI18n",
@@ -383,7 +383,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # session) and it opens the feed entry above.
     "notifications": ReactBinding(
         package="@stapel/notifications-react",
-        version="0.16.0",
+        version="0.17.0",
         provider="NotificationsProvider",
         create_runtime="createNotificationsRuntime",
         register_i18n="registerNotificationsI18n",
@@ -398,7 +398,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "profiles": ReactBinding(
         package="@stapel/profiles-react",
-        version="0.27.2",
+        version="0.27.3",
         provider="ProfilesProvider",
         create_runtime="createProfilesRuntime",
         register_i18n="registerProfilesI18n",
@@ -429,7 +429,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # was unreachable in every generated container.
     "recordings": ReactBinding(
         package="@stapel/recordings-react",
-        version="0.13.1",
+        version="0.13.2",
         provider="RecordingsProvider",
         create_runtime="createRecordingsRuntime",
         register_i18n="registerRecordingsI18n",
@@ -451,13 +451,26 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # No STAPEL_LIBS entry — see the dict docstring.
     "search": ReactBinding(
         package="@stapel/search-react",
-        version="0.52.3",
+        version="0.52.4",
         provider="SearchProvider",
         create_runtime="createSearchRuntime",
         register_i18n="registerSearchI18n",
         components={
             "search.results": ("SearchPage", "default"),
             "search.ranking": ("RankingDisclosurePane", "default"),
+        },
+    ),
+    # `@stapel/tasks-react` 0.4.0 (2026-12-24, registry.npmjs.org): the mirror
+    # is that tarball's nav-manifest.json.
+    "tasks": ReactBinding(
+        package="@stapel/tasks-react",
+        version="0.4.0",
+        provider="TasksProvider",
+        create_runtime="createTasksRuntime",
+        register_i18n="registerTasksI18n",
+        components={
+            "tasks.boards": ("BoardsPane", "default"),
+            "tasks.board": ("KanbanBoard", "default"),
         },
     ),
     "video": ReactBinding(
@@ -570,7 +583,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # npm, tag e708b279; the components ship on `./default`).
     "orders": ReactBinding(
         package="@stapel/orders-react",
-        version="0.3.1",
+        version="0.3.3",
         provider="OrdersProvider",
         create_runtime="createOrdersRuntime",
         register_i18n="registerOrdersI18n",
