@@ -1013,8 +1013,12 @@ def plan_platform(  # noqa: C901
                         short_missing.setdefault(entry_id, None)
             audiences[audience] = per_class
             if internal_guest:
-                fit_notes.append("guest: internal accounts — the sign-in screen inside the "
-                                 "shell, header only")
+                # The same rule `signInLayout` resolves by below.
+                where = ("inside the shell, header only"
+                         if (eff.get("signInLayout") or
+                             ("shell" if header == "storefront" else "standalone")) == "shell"
+                         else "on a page of its own, without the shell")
+                fit_notes.append(f"guest: internal accounts — the sign-in screen {where}")
         return audiences, short_missing, fit_notes
 
     audiences, short_missing, fit_notes = fit_all(primary)

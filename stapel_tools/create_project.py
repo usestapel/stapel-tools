@@ -86,8 +86,8 @@ STAPEL_LIBS = {
         # 0.107.0: event store migration stapel_eventstore.0002 and the
         # stapel_eventstore.W001-W003 system checks (W003 warns on event-id
         # claims older than twice the retention).
-        "pin": "0.107.6",
-        "ahead_of_pypi": False,  # PyPI 0.107.6 @ 2026-12-24 (pypi.org JSON)
+        "pin": "0.109.5",
+        "ahead_of_pypi": False,  # PyPI 0.109.5 @ 2026-12-29 (pypi.org JSON)
     },
     "auth": {
         "repo": "https://github.com/usestapel/stapel-auth.git",
@@ -116,8 +116,8 @@ STAPEL_LIBS = {
         # authorization server behind AUTH_OAUTH_SERVER (off; the scaffold does
         # not turn it on), one additive migration (0031). 0.57.0: lockout
         # tiers from LOCKOUT_THRESHOLDS / LOCKOUT_WINDOW (defaults unchanged).
-        "pin": "0.57.3",
-        "ahead_of_pypi": False,  # PyPI 0.57.3 @ 2026-12-24 (pypi.org JSON)
+        "pin": "0.58.4",
+        "ahead_of_pypi": False,  # PyPI 0.58.4 @ 2026-12-29 (pypi.org JSON)
         # The extra a project whose requirements declare celery installs: the
         # library's background tasks run there (stapel_auth.W014 otherwise).
         "celery_extra": "celery",
@@ -134,6 +134,9 @@ STAPEL_LIBS = {
         # 0012, expand-only, database defaults); payment calls refuse to run
         # inside a caller's transaction.
         "pin": "0.29.2",
+        # 0.30.0 is skipped, the next release follows: the ceiling stays at
+        # <0.30 and the pin gate passes over exactly this version.
+        "skipped": ("0.30.0",),
         "ahead_of_pypi": False,  # PyPI 0.29.2 @ 2026-12-23 (pypi.org JSON)
     },
     "cdn": {
@@ -147,8 +150,8 @@ STAPEL_LIBS = {
         # under its original name; .3gp/.m4v accepted; no migration.
         # 0.33.0: stapel_cdn.testing (sweep survival) and the dry-run
         # sweep probe; no migration, no new setting.
-        "pin": "0.35.2",
-        "ahead_of_pypi": False,  # PyPI 0.35.2 @ 2026-12-24 (pypi.org JSON)
+        "pin": "0.36.2",
+        "ahead_of_pypi": False,  # PyPI 0.36.2 @ 2026-12-29 (pypi.org JSON)
     },
     "notifications": {
         "repo": "https://github.com/usestapel/stapel-notifications.git",
@@ -166,8 +169,8 @@ STAPEL_LIBS = {
         # quiet hours, both off by default; no migration, no new key emitted.
         # 0.37.0: a TYPES entry needs a `channels` list (E016; the scaffold
         # declares no types); migration 0018 adds a column with a default.
-        "pin": "0.37.0",
-        "ahead_of_pypi": False,  # PyPI 0.37.0 @ 2026-12-23 (pypi.org JSON)
+        "pin": "0.37.1",
+        "ahead_of_pypi": False,  # PyPI 0.37.1 @ 2026-12-29 (pypi.org JSON)
     },
     "profiles": {
         "repo": "https://github.com/usestapel/stapel-profiles.git",
@@ -209,8 +212,8 @@ STAPEL_LIBS = {
         # axes; email invitations stay on, phone invitations, my invitations
         # and join codes default off; GET v1/capabilities. 0.43.1: migration
         # 0015 gives the invitation columns database defaults.
-        "pin": "0.44.1",
-        "ahead_of_pypi": False,  # PyPI 0.44.1 @ 2026-12-24 (pypi.org JSON)
+        "pin": "0.44.2",
+        "ahead_of_pypi": False,  # PyPI 0.44.2 @ 2026-12-29 (pypi.org JSON)
     },
     "gdpr": {
         "repo": "https://github.com/usestapel/stapel-gdpr.git",
@@ -227,8 +230,8 @@ STAPEL_LIBS = {
         # 0.9.6: a failed archive deletion is retried, never orphaned; one
         # additive migration (0007), daily `reconcile_export_store` through
         # get_gdpr_beat_schedule().
-        "pin": "0.10.0",
-        "ahead_of_pypi": False,  # PyPI 0.10.0 @ 2026-12-23 (pypi.org JSON)
+        "pin": "0.10.3",
+        "ahead_of_pypi": False,  # PyPI 0.10.3 @ 2026-12-29 (pypi.org JSON)
     },
     # --- second onboarding wave (2026-07-11, static-scaffold-and-config.md §2
     # follow-up): 14 sibling checkouts brought into the registry. Dict order
@@ -248,8 +251,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "LLM facade (complete/translate/transcribe/summarize/image)",
         "default": False,
-        "pin": "0.42.2",
-        "ahead_of_pypi": False,  # PyPI 0.42.2 @ 2026-12-23 (pip index versions)
+        "pin": "0.43.0",
+        "ahead_of_pypi": False,  # PyPI 0.43.0 @ 2026-12-29 (pypi.org JSON)
         "http": True,
         "url_prefix": "agent/",
         "requires": [],
@@ -351,7 +354,7 @@ STAPEL_LIBS = {
         "default": False,
         # 0.2.4: an accepted socket closes 4401 when its token expires (needs
         # the `exp` stapel-core 0.100.0 stamps); stapel-chat 0.15.2 floors it.
-        "pin": "0.3.1",
+        "pin": "0.3.2",
         "ahead_of_pypi": False,  # PyPI 0.3.1 @ 2026-12-23
         "http": False,
         "url_prefix": None,
@@ -386,8 +389,8 @@ STAPEL_LIBS = {
         # 0.20.0: the workspace boundary (WORKSPACE_BOUNDARY, `auto` turns it
         # on where workspaces is installed), checks W014-W018, migrations
         # 0014-0015.
-        "pin": "0.20.0",
-        "ahead_of_pypi": False,  # PyPI 0.20.0 @ 2026-12-24 (pypi.org JSON)
+        "pin": "0.21.2",
+        "ahead_of_pypi": False,  # PyPI 0.21.2 @ 2026-12-29 (pypi.org JSON)
         "http": True,
         "url_prefix": "chat/",
         # Its sockets are built on stapel-realtime (stapel_chat.E010/E011 refuse
@@ -574,8 +577,8 @@ STAPEL_LIBS = {
         "required": False,
         "description": "Search index, facets, geo radius and ranking",
         "default": False,
-        "pin": "0.18.6",
-        "ahead_of_pypi": False,  # PyPI 0.18.6 @ 2026-12-24 (pypi.org JSON)
+        "pin": "0.18.8",
+        "ahead_of_pypi": False,  # PyPI 0.18.8 @ 2026-12-29 (pypi.org JSON)
         "http": True,
         "url_prefix": "search/",
         "requires": ["attributes"],
@@ -1199,7 +1202,8 @@ FRONTEND_REACT_CORE_DEPS = {
     # 0.38.1 (2026-12-23): `npm view @stapel/core version` -> 0.38.1.
     # 0.39.0 (2026-12-24): registry.npmjs.org `latest` -> 0.39.0; several
     # pinned pairs peer `>=0.39.0`.
-    "@stapel/core": "0.39.0",
+    # 0.41.0 (2026-12-29): registry.npmjs.org `latest`; the whole set moved.
+    "@stapel/core": "0.41.0",
     "@tanstack/react-query": "5.102.8",
 }
 # Only pulled in when >=1 selected module's registry entry has
@@ -1246,7 +1250,7 @@ FRONTEND_REACT_ANTD_DEPS = {
     #
     # 0.24.0 (2026-12-23): `npm view @stapel/tokens-antd version` -> 0.24.0;
     # it depends on `@stapel/tokens` ^0.10.0 (PUBLIC_DEV_DEPS).
-    "@stapel/tokens-antd": "0.24.0",
+    "@stapel/tokens-antd": "0.24.1",
 }
 
 # Scripted-fullstack navigation (P1) — router deps for the generated
@@ -1310,7 +1314,8 @@ FRONTEND_SHELL_REACT_PACKAGE = "@stapel/shell-react"
 # patch with the shell cart icon (released with core 0.31.0).
 # 0.22.0 (2026-12-23): `npm view @stapel/shell-react version` -> 0.22.0.
 # 0.22.1 (2026-12-24): registry.npmjs.org `latest` -> 0.22.1.
-FRONTEND_SHELL_REACT_VERSION = "0.22.1"
+# 0.25.0 (2026-12-29): registry.npmjs.org `latest`.
+FRONTEND_SHELL_REACT_VERSION = "0.25.0"
 
 #: `--locale`: en (every pair's inlined floor) plus the locales every pair
 #: publishes a catalogue for (`<pkg>/i18n/<locale>`).
@@ -1459,7 +1464,7 @@ FRONTEND_IMAGE_PACKAGE = "@stapel/image"
 # 2026-12-16): what npm serves; every pair's peer range admits it.
 # 0.6.2 (`npm view @stapel/image version`, 2026-12-17).
 # 0.6.3 (`npm view @stapel/image version`, 2026-12-23).
-FRONTEND_IMAGE_VERSION = "0.6.3"
+FRONTEND_IMAGE_VERSION = "0.7.1"
 
 
 # Broker per project type: minimal never gets one, microservices requires one
@@ -2119,6 +2124,16 @@ def pending_react_pairs(feature_libs) -> list[str]:
     ]
 
 
+def _npm_spec(name: str, version: str) -> str:
+    """The range ``package.json`` declares for *version* of *name*.
+
+    Our own packages are EXACT. On 0.x a caret floats over patches, and a
+    patch of one pair may raise its ``@stapel/core`` peer floor past the minor
+    the project holds: the front end of an already generated project then
+    stops building with no change in it. Third-party packages keep a caret."""
+    return version if name.startswith("@stapel/") else f"^{version}"
+
+
 def _render_frontend_package_json(
     rendered_base: str, react_entries: list[dict],
     *, routing_active: bool = False, shell_react_needed: bool = False,
@@ -2139,32 +2154,33 @@ def _render_frontend_package_json(
     pkg = json.loads(rendered_base)
     deps = pkg.setdefault("dependencies", {})
     if has_media:
-        deps[FRONTEND_IMAGE_PACKAGE] = f"^{FRONTEND_IMAGE_VERSION}"
+        deps[FRONTEND_IMAGE_PACKAGE] = _npm_spec(FRONTEND_IMAGE_PACKAGE, FRONTEND_IMAGE_VERSION)
     for entry in react_entries:
-        deps[entry["package"]] = f'^{entry["version"]}'
+        deps[entry["package"]] = _npm_spec(entry["package"], entry["version"])
     for entry in react_entries:
         for key in entry.get("static_peer_pairs", ()):
             peer = FRONTEND_REACT_LIBS[key]
-            deps.setdefault(peer["package"], f'^{peer["version"]}')
+            deps.setdefault(peer["package"], _npm_spec(peer["package"], peer["version"]))
     if react_entries:
         for name, version in FRONTEND_REACT_CORE_DEPS.items():
-            deps[name] = f"^{version}"
+            deps[name] = _npm_spec(name, version)
     if routing_active:
         for name, version in FRONTEND_ROUTER_DEPS.items():
-            deps[name] = f"^{version}"
+            deps[name] = _npm_spec(name, version)
     if shell_react_needed:
-        deps[FRONTEND_SHELL_REACT_PACKAGE] = f"^{FRONTEND_SHELL_REACT_VERSION}"
+        deps[FRONTEND_SHELL_REACT_PACKAGE] = _npm_spec(
+            FRONTEND_SHELL_REACT_PACKAGE, FRONTEND_SHELL_REACT_VERSION)
         # @stapel/core is a peer of shell-react too — ensure it's present
         # even for a nav-bearing selection with no OTHER react pair wired
         # (can't happen with today's registry, since every nav-bearing pair
         # also has a `default_component`/needs @stapel/core itself, but
         # this keeps the invariant explicit rather than incidental).
         for name, version in FRONTEND_REACT_CORE_DEPS.items():
-            deps.setdefault(name, f"^{version}")
+            deps.setdefault(name, _npm_spec(name, version))
     needs_antd = any(entry.get("default_component") for entry in react_entries) or shell_react_needed
     if needs_antd:
         for name, version in FRONTEND_REACT_ANTD_DEPS.items():
-            deps[name] = f"^{version}"
+            deps[name] = _npm_spec(name, version)
     return json.dumps(pkg, indent=2) + "\n"
 
 

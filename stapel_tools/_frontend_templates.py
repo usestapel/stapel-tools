@@ -81,8 +81,8 @@ PACKAGE_JSON = """\
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@stapel/eslint-plugin": "^0.22.1",
-    "@stapel/tokens": "^0.10.0",
+    "@stapel/eslint-plugin": "0.22.1",
+    "@stapel/tokens": "0.10.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.0",
@@ -4249,8 +4249,8 @@ def render_public_modules_tsx(
 # 0.13.0 still finds nothing to flag in the generated container.
 PUBLIC_DEV_DEPS = {
     "@eslint/js": "^9.30.0",
-    "@stapel/eslint-plugin": "^0.22.1",
-    "@stapel/tokens": "^0.10.0",
+    "@stapel/eslint-plugin": "0.22.1",
+    "@stapel/tokens": "0.10.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.0",
@@ -4281,20 +4281,20 @@ def render_public_package_json(
     router_version: str,
 ) -> str:
     """``package.json`` for the container: every installed pair at its pinned
-    minor, plus the support set a public surface always needs (core, query,
+    version, plus the support set a public surface always needs (core, query,
     antd + the token bridge, shell-react for `PublicShell`, react-router)."""
     deps = {
-        "@stapel/core": f"^{core_version}",
-        "@stapel/shell-react": f"^{shell_version}",
+        "@stapel/core": core_version,
+        "@stapel/shell-react": shell_version,
         "@tanstack/react-query": f"^{query_version}",
-        "@stapel/tokens-antd": f"^{tokens_antd_version}",
+        "@stapel/tokens-antd": tokens_antd_version,
         "antd": f"^{antd_version}",
         "react": "^19.1.0",
         "react-dom": "^19.1.0",
         "react-router": f"^{router_version}",
     }
     for entry in entries:
-        deps[entry["package"]] = f'^{entry["version"]}'
+        deps[entry["package"]] = entry["version"]
     pkg = {
         "name": name,
         "private": True,

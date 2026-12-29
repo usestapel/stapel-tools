@@ -316,16 +316,18 @@ def declarations() -> list:
     for key, entry in gen.FRONTEND_REACT_LIBS.items():
         if entry.get("released", True) is False:
             continue  # packed from the workspace, never resolved from npm
-        add(entry["package"], f"^{entry['version']}", f"FRONTEND_REACT_LIBS[{key!r}]")
+        add(entry["package"], gen._npm_spec(entry["package"], entry["version"]), f"FRONTEND_REACT_LIBS[{key!r}]")
     for name, version in gen.FRONTEND_REACT_CORE_DEPS.items():
-        add(name, f"^{version}", "FRONTEND_REACT_CORE_DEPS")
+        add(name, gen._npm_spec(name, version), "FRONTEND_REACT_CORE_DEPS")
     for name, version in gen.FRONTEND_REACT_ANTD_DEPS.items():
-        add(name, f"^{version}", "FRONTEND_REACT_ANTD_DEPS")
+        add(name, gen._npm_spec(name, version), "FRONTEND_REACT_ANTD_DEPS")
     for name, version in gen.FRONTEND_ROUTER_DEPS.items():
-        add(name, f"^{version}", "FRONTEND_ROUTER_DEPS")
-    add(gen.FRONTEND_SHELL_REACT_PACKAGE, f"^{gen.FRONTEND_SHELL_REACT_VERSION}",
+        add(name, gen._npm_spec(name, version), "FRONTEND_ROUTER_DEPS")
+    add(gen.FRONTEND_SHELL_REACT_PACKAGE,
+        gen._npm_spec(gen.FRONTEND_SHELL_REACT_PACKAGE, gen.FRONTEND_SHELL_REACT_VERSION),
         "FRONTEND_SHELL_REACT_VERSION")
-    add(gen.FRONTEND_IMAGE_PACKAGE, f"^{gen.FRONTEND_IMAGE_VERSION}",
+    add(gen.FRONTEND_IMAGE_PACKAGE,
+        gen._npm_spec(gen.FRONTEND_IMAGE_PACKAGE, gen.FRONTEND_IMAGE_VERSION),
         "FRONTEND_IMAGE_VERSION")
 
     template = json.loads(templates.PACKAGE_JSON.replace("{{SLUG}}", "app"))

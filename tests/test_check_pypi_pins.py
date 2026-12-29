@@ -138,3 +138,13 @@ def test_yank_reason_reads_the_release_document(monkeypatch, info, expected):
     monkeypatch.setattr(pins.urllib.request, "urlopen", fake)
     assert pins._yank_reason("stapel-x", "1.0.0") == expected
     assert seen == ["https://pypi.org/pypi/stapel-x/1.0.0/json"]
+
+
+def test_a_skipped_release_is_not_a_newer_upstream(monkeypatch, capsys):
+    rows = {"listings": {**_LISTINGS, "skipped": ("0.29.0",)}}
+    _registry(monkeypatch, rows, {"stapel-listings": ["0.28.0", "0.29.0"]})
+    assert pins.main(["--strict"]) == 0
+    # ...and the release after the skipped one is stale again.
+    _registry(monkeypatch, rows, {"stapel-listings": ["0.28.0", "0.29.0", "0.30.0"]})
+    assert pins.main(["--strict"]) == 1
+    assert "0.30.0" in capsys.readouterr().out

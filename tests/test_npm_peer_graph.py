@@ -266,16 +266,16 @@ def test_declarations_cover_every_pin_the_generator_writes(gate):
         if entry.get("released", True) is False:
             assert entry["package"] not in declared  # packed from the workspace
             continue
-        assert f"^{entry['version']}" in declared[entry["package"]]
+        assert entry['version'] in declared[entry["package"]]
     for table in (
         generator.FRONTEND_REACT_CORE_DEPS,
         generator.FRONTEND_REACT_ANTD_DEPS,
         generator.FRONTEND_ROUTER_DEPS,
     ):
         for name, version in table.items():
-            assert f"^{version}" in declared[name]
-    assert f"^{generator.FRONTEND_SHELL_REACT_VERSION}" in declared[generator.FRONTEND_SHELL_REACT_PACKAGE]
-    assert f"^{generator.FRONTEND_IMAGE_VERSION}" in declared[generator.FRONTEND_IMAGE_PACKAGE]
+            assert generator._npm_spec(name, version) in declared[name]
+    assert generator.FRONTEND_SHELL_REACT_VERSION in declared[generator.FRONTEND_SHELL_REACT_PACKAGE]
+    assert generator.FRONTEND_IMAGE_VERSION in declared[generator.FRONTEND_IMAGE_PACKAGE]
     for name, spec in templates.PUBLIC_DEV_DEPS.items():
         assert spec in declared[name]
 

@@ -204,6 +204,10 @@ DATABASES = {
 }
 
 STATIC_URL = "/static/"
+# Uploaded files. stapel-cdn >=0.36 refuses an empty MEDIA_ROOT
+# (stapel_cdn.storage.E006).
+MEDIA_URL = "/media/"
+MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {

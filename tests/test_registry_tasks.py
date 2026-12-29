@@ -40,7 +40,7 @@ def test_a_generated_project_mounts_both_screens(tmp_path):
     )
     frontend = tmp_path / "app" / "frontend"
     deps = json.loads((frontend / "package.json").read_text())["dependencies"]
-    assert deps["@stapel/tasks-react"] == f"^{FRONTEND_REACT_LIBS['tasks']['version']}"
+    assert deps["@stapel/tasks-react"] == FRONTEND_REACT_LIBS['tasks']['version']
     assert "antd" in deps
     pages = frontend / "src" / "pages"
     assert "onOpenBoard={(id) => navigate(id)}" in (pages / "TaskBoardsPage.tsx").read_text()

@@ -718,7 +718,7 @@ class TestFrontendReactWiring:
         from stapel_tools.create_project import FRONTEND_REACT_LIBS
 
         expected = FRONTEND_REACT_LIBS["auth"]["version"]
-        assert deps["@stapel/auth-react"] == f"^{expected}"
+        assert deps["@stapel/auth-react"] == expected
         assert "antd" in deps
         assert "@stapel/tokens-antd" in deps
 
@@ -782,7 +782,7 @@ class TestFrontendReactWiring:
         deps = pkg["dependencies"]
         for key in keys:
             expected = FRONTEND_REACT_LIBS[key]["version"]
-            assert deps[self.REACT_PACKAGES[key]] == f"^{expected}", key
+            assert deps[self.REACT_PACKAGES[key]] == expected, key
 
     def test_modules_tsx_wires_provider_and_runtime_per_selected_pair(self, tmp_path):
         proj = _create(tmp_path, "app", "monolith", modules=["core", "billing", "recordings"])
@@ -1612,7 +1612,7 @@ class TestVocabulariesPairAndTheVocabularyClientSeam:
         # second edit here to stay honest about what it installed.
         assert (
             pkg["dependencies"]["@stapel/vocabularies-react"]
-            == f"^{FRONTEND_REACT_LIBS['vocabularies']['version']}"
+            == FRONTEND_REACT_LIBS['vocabularies']['version']
         )
         reserved = json.loads((proj / "reserved-paths.json").read_text())
         assert "/vocabularies/api" in reserved["reservedPathPrefixes"]
@@ -1828,7 +1828,7 @@ class TestGeoModerationCurrenciesOnboarding:
         for key in self.PAIRS:
             assert (
                 pkg["dependencies"][f"@stapel/{key}-react"]
-                == f"^{FRONTEND_REACT_LIBS[key]['version']}"
+                == FRONTEND_REACT_LIBS[key]['version']
             )
 
     def test_the_moderation_screens_become_routes_in_the_monolith(self, tmp_path):

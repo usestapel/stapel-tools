@@ -11,7 +11,8 @@ PyPI (the registry comment still said "PyPI 0.28.0"). No neighbour held it
 back; only the row did. Nothing compared the row with the index.
 
 What it checks, per released registry row (``released`` not False), asking
-PyPI's JSON API (the index, never a tag or a sibling checkout):
+PyPI's JSON API (the index, never a tag or a sibling checkout). A version the
+row lists under ``skipped`` is left out of the comparison:
 
 * PIN001 (error): the pin is not on PyPI, and the row does not say
   ``ahead_of_pypi`` — the scaffold hands out a requirement nothing satisfies.
@@ -161,6 +162,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"check-pypi-pins: PyPI unreachable ({exc})", file=sys.stderr)
             return 2
         checked += 1
+        # A release the row names as skipped is not a newer upstream; anything
+        # after it is.
+        released = [r for r in released if r not in info.get("skipped", ())]
         verdict, newest = classify(pin, released)
         yanked = _yank_reason(name, pin) if verdict == "missing" else None
         if yanked is not None:

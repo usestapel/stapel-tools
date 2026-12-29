@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.35.0",
+        version="0.37.4",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",
@@ -179,7 +179,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "categories": ReactBinding(
         package="@stapel/categories-react",
-        version="0.37.0",
+        version="0.38.1",
         provider="CategoriesProvider",
         create_runtime="createCategoriesRuntime",
         register_i18n="registerCategoriesI18n",
@@ -194,7 +194,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # (storefront spec §13.6 item 8).
     "cdn": ReactBinding(
         package="@stapel/cdn-react",
-        version="0.11.1",
+        version="0.11.2",
         provider="CdnProvider",
         create_runtime="createCdnRuntime",
         register_i18n="registerCdnI18n",
@@ -207,7 +207,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # FRONTEND_IMAGE_VERSION 0.5.0 meets.
     "chat": ReactBinding(
         package="@stapel/chat-react",
-        version="0.30.0",
+        version="0.30.1",
         provider="ChatProvider",
         create_runtime="createChatRuntime",
         register_i18n="registerChatI18n",
@@ -271,7 +271,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     ),
     "gdpr": ReactBinding(
         package="@stapel/gdpr-react",
-        version="0.4.3",
+        version="0.4.4",
         provider="GdprProvider",
         create_runtime="createGdprRuntime",
         register_i18n="registerGdprI18n",
@@ -330,7 +330,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # cannot each carry "Post a listing".
     "listings": ReactBinding(
         package="@stapel/listings-react",
-        version="0.43.3",
+        version="0.46.2",
         provider="ListingsProvider",
         create_runtime="createListingsRuntime",
         register_i18n="registerListingsI18n",
@@ -443,7 +443,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # seller page, never on a route of their own (§13.8 item 11).
     "reviews": ReactBinding(
         package="@stapel/reviews-react",
-        version="0.9.1",
+        version="0.9.2",
         provider="ReviewsProvider",
         create_runtime="createReviewsRuntime",
         register_i18n="registerReviewsI18n",
@@ -451,7 +451,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # No STAPEL_LIBS entry — see the dict docstring.
     "search": ReactBinding(
         package="@stapel/search-react",
-        version="0.52.4",
+        version="0.55.1",
         provider="SearchProvider",
         create_runtime="createSearchRuntime",
         register_i18n="registerSearchI18n",
