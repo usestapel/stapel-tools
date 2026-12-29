@@ -94,10 +94,8 @@ without it once it can deliver).
   in the `CHANGELOG.md` of the library's repository at the release tag; the
   PyPI packages do not carry it. They are not repeated here: several are
   mandatory, some come BEFORE the new code starts (migrations, probes, changes
-  in subscribers), and some repair stored data once. The libraries with such
-  steps in this range are stapel-core, stapel-auth, stapel-cdn, stapel-chat and
-  stapel-gdpr; look at the others as well. On the front end look at the minor
-  releases first: some do not compile until your own code is changed.
+  in subscribers), and some repair stored data once. On the
+  front end some releases do not compile until your own code is changed.
 - Two we have seen stop a project at once; the list is not complete. `stapel-cdn` 0.36 in a minimal project:
   `manage.py check` fails with `stapel_cdn.storage.E006` until
   `config/settings.py` has
