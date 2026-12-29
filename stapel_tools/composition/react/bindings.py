@@ -126,7 +126,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # one, and offers sign-out alone when it does not.
     "auth": ReactBinding(
         package="@stapel/auth-react",
-        version="0.37.4",
+        version="0.38.0",
         provider="AuthProvider",
         create_runtime="createAuthRuntime",
         register_i18n="registerAuthI18n",

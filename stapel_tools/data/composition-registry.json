@@ -207,7 +207,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/auth-react",
-          "version": "0.37.4",
+          "version": "0.38.0",
           "released": true,
           "entries": [
             "auth.login",

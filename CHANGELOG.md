@@ -10,11 +10,13 @@
   0.22.1 and `@stapel/cdn-react` 0.11.2 came in under its caret ranges and ask
   for a newer `@stapel/core` than it pins. Move the whole `@stapel/*` set in
   `frontend/package.json` to the versions below, without carets.
-- **`stapel-auth` 0.58 and `@stapel/auth-react` 0.37 move together**, and
-  `auth-react` 0.37 needs `@stapel/core` 0.40 or later. Over a live session,
+- **`stapel-auth` 0.58 and `@stapel/auth-react` 0.37 or later move
+  together**, and `auth-react` needs `@stapel/core` 0.40 or later. Over a live session,
   `{email,phone}/{request,verify}` answer 409 unless the request says
   `for_current_account: true`; `auth-react` before 0.37 does not send it. The
-  delayed contact change is off by default. Read the library's Upgrade section.
+  delayed contact change is off by default. `auth-react` 0.38.0 adds a code
+  step after a sign-up with a password and notices for unconfirmed contacts.
+  Read both libraries' Upgrade sections.
 - **stapel-billing stays below 0.30.0**: 0.30.0 is skipped, the next release
   follows.
 - **The release-age exemption** is added by hand to an existing project: put
@@ -67,7 +69,7 @@
   stapel-billing stays at 0.29.2.
 - Frontend pins follow npm (against 0.92.4): `@stapel/core` 0.41.0,
   `shell-react` 0.25.0, `tokens-antd` 0.24.1, `image` 0.7.1, `auth-react`
-  0.37.4, `billing-react` 0.16.0, `categories-react` 0.38.1, `cdn-react`
+  0.38.0, `billing-react` 0.16.0, `categories-react` 0.38.1, `cdn-react`
   0.11.2, `chat-react` 0.30.1, `gdpr-react` 0.4.4, `listings-react` 0.46.2,
   `moderation-react` 0.5.2, `notifications-react` 0.17.0, `orders-react`
   0.3.3, `profiles-react` 0.27.3, `recordings-react` 0.13.2, `reviews-react`
