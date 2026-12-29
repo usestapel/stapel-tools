@@ -10,13 +10,13 @@
   0.22.1 and `@stapel/cdn-react` 0.11.2 came in under its caret ranges and ask
   for a newer `@stapel/core` than it pins. Move the whole `@stapel/*` set in
   `frontend/package.json` to the versions below, without carets.
-- **`stapel-auth` 0.58 and `@stapel/auth-react` 0.37 or later move
-  together**, and `auth-react` needs `@stapel/core` 0.40 or later. Over a live session,
-  `{email,phone}/{request,verify}` answer 409 unless the request says
-  `for_current_account: true`; `auth-react` before 0.37 does not send it. The
-  delayed contact change is off by default. `auth-react` 0.38.0 adds a code
-  step after a sign-up with a password and notices for unconfirmed contacts.
-  Read both libraries' Upgrade sections.
+- **`stapel-auth` 0.58 and `@stapel/auth-react` 0.36 or later move
+  together**, and `auth-react` 0.36 needs `@stapel/core` 0.40 or later. Over a
+  live session, `{email,phone}/{request,verify}` answer 409 unless the request
+  says `for_current_account: true`; `auth-react` 0.35 and earlier does not send
+  it. The delayed contact change is off by default. `auth-react` 0.38.0 adds a
+  code step after a sign-up with a password and notices for unconfirmed
+  contacts.
 - **stapel-billing stays below 0.30.0**: 0.30.0 is skipped, the next release
   follows.
 - **The release-age exemption** is added by hand to an existing project: put
@@ -28,12 +28,75 @@
     - '@stapel/*'
   ```
 
-- **The new pins reach an existing project only when its pins are moved.** When
-  moving them:
-  - stapel-chat 0.20.0: read its Upgrade section first. It adds the workspace
-    boundary (`WORKSPACE_BOUNDARY`, on by itself where stapel-workspaces is
-    installed) and migrations 0014 and 0015, and its rollout has a required
+- **No command moves the pins of an existing project.** Edit
+  `requirements.txt` and `frontend/package.json` by hand, refresh
+  `frontend/pnpm-lock.yaml`, and take the steps below. `stapel-nav-regenerate`
+  from this version rewrites the generated navigation files and both
+  `stapel.composition.json` records, which then name this version's pair
+  releases; it does not touch `package.json` or the lockfile, so a project that
+  keeps its old pins gets records that do not describe what it installs.
+- **Before moving the pins**, read the Upgrade notes of each library between
+  your release and the one below, in its own CHANGELOG. The steps a host has to
+  take:
+  - stapel-chat 0.21.0: `chat.message*` events no longer carry the body or the
+    attachments. Change every subscriber (webhook filters and analytics bridges
+    too) BEFORE the upgrade, or set `EVENTS_CARRY_CONTENT` for the meantime.
+  - stapel-chat 0.20.0: the workspace boundary (on by itself where
+    stapel-workspaces is installed), migrations 0014 and 0015, and a rollout
     order.
+  - stapel-chat 0.21.2: with a stapel-cdn, chat needs its `cdn.ownership`;
+    clients handle 403 and 503 on a send with attachments.
+  - stapel-cdn 0.36: a minimal project with `cdn` fails `manage.py check` with
+    `stapel_cdn.storage.E006` until `config/settings.py` has
+    `MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))`. Every
+    process that records references or erases needs that volume.
+  - stapel-cdn 0.36: `manage.py cdn_claims_sync` is mandatory before deletion
+    is switched on (until a second run reports `added: 0`); migrate, then run
+    `cdn_probe_storage --all-trees-mounted` once (0.36.1).
+  - stapel-core 0.107.1: an empty or shipped `SECRET_KEY` refuses the start; with
+    a secrets provider, it must hold the keys.
+  - stapel-core 0.107.2 and 0.107.3: check that `REST_FRAMEWORK` declared without
+    the core app is what you mean; list other redirect hosts.
+  - stapel-core 0.108.0: a project with its own `CORS_ALLOW_HEADERS` adds
+    `x-stapel-expected-account`.
+  - stapel-core 0.109.0: migrate (`stapel_outbox.0002`) before the new code;
+    `sweep_outbox --apply` deletes, so choose the retention first.
+  - stapel-core 0.109.2 (NATS): raise `STAPEL_BUS_PUBLISH_TIMEOUT` if acks are
+    slower than 3 s.
+  - stapel-core 0.109.4 and 0.109.5: decide on `STAPEL_JWT_COOKIE_CSRF`; a
+    client that opens a socket with an empty or unread token form is refused.
+  - stapel-auth 0.57.2 and 0.57.3: services holding user copies reconcile them,
+    in the order given there.
+  - stapel-auth 0.58.0 and 0.58.1: `migrate`; run `auth_pending_changes` before
+    the beat is started.
+  - stapel-auth 0.58.2 and 0.58.3 (with `STAPEL_JWT_COOKIE_CSRF`): another-origin
+    front ends go into `CSRF_TRUSTED_ORIGINS` or move to `auth-react` 0.37.3.
+  - stapel-gdpr 0.10.1 and 0.10.2: migrate; a host with user copies names them in
+    the inventory; code that erases an active account says
+    `close_active_account=True`.
+  - stapel-gdpr 0.10.3: closing inactive accounts is off now; follow its order
+    for accounts already in grace.
+  - stapel-workspaces 0.44.2: a role ranked at or above `owner` warns (W007).
+  - stapel-profiles 0.24.1: set the contact-reveal retention before the first
+    `sweep_contact_reveals --apply`.
+  - stapel-tasks 0.5.1: drop your own assignee notification on creation.
+  - stapel-search 0.18.6: the `pg_trgm` index where the database role could not
+    create the extension.
+  - stapel-video 0.16.1: a copied nginx reachability recipe needs the CORS
+    header.
+  - stapel-moderation 0.10.3: read its note on paid calls and timeouts for
+    content with both inline images and refs.
+  - stapel-notifications 0.37.1: alerts on `provider_failed` also select
+    `outcome_unknown`.
+  - `@stapel/core` 0.41.0: a menu entry is current on the pages beneath it
+    (`"exact": true` restores); `icon` may be absent, so code reading it checks.
+  - `@stapel/auth-react` 0.36.0: compile break for a host's own or mocked
+    `AuthSession` / `AuthApi`; 0.37.0 removes the `stapel-auth-otp-N` class.
+  - `@stapel/chat-react` 0.30: `kind` and `membership` are string unions, and
+    `ChatErrorCode` has two new members (compile break).
+  - `@stapel/cdn-react` 0.11.2: `CdnErrorCode` has two new members.
+  - `@stapel/listings-react` 0.45.0: its page roots are stacking contexts;
+    0.46.2 needs `@stapel/image` 0.7.0.
   - `@stapel/billing-react` 0.16.0 types `checkout_url` and `portal_url` as
     `string | null`; `@stapel/notifications-react` 0.17.0 passes on only web,
     `mailto:`, `tel:` and path push links.
