@@ -9,7 +9,7 @@
  "frontend-publish.sh": "268261c2ec75496abe115405a715a3731e3c23dc3e96ccac8434819883a3e19f",
  "index.html": "9a03d357237bd6b2b06accbe2286365598a14a87b269b6910a847e39f244d228",
  "package.json": "480df32fa419bb5f3c54839da362ec8bee960ef53b643bc3ce4dee6d1116785e",
- "reserved-paths.json": "54cfa1a0bec6b97eefafc7805c468dff81ffe4e6be1246fddb40c084d6c47bd7",
+ "reserved-paths.json": "4f7d59b0b74c5d56ab3ab243376ea4777bbf8d9e2e61295eae25f4a21692cc3a",
  "scripts/ui-wiring.mjs": "a46056138234842ee7326a263a2f8a3647970d50ed5c35f06f7e516584296353",
  "src/AccountHome.tsx": "63e3fcefc5e414b1b708f36142a9c34f65b1a5548eeeed6048cc3fe3621eb905",
  "src/AdminGate.tsx": "43c07be1dcfa13c47c0e976ba8dac90cd8437bfb58e413969132b97dd417840d",
@@ -41,5 +41,5 @@
  "stapel.theme.json": "bc155c439f14743d3b8fd4acb22a5d723a6df487f80563d6a94afef96a5667d5",
  "tsconfig.json": "8c366c654272a547c1f23b4e6ad51d2d3bd4784299850963c35512a3fbb7bc2d",
  "tsconfig.node.json": "618ba8345554eba24286d38ac836432e4c3f894c370a364a8da848f6d5dad59c",
- "vite.config.ts": "31b24473a8c5fae2023b967d194f51d3ae5e5ce62349c7204a9685e36230ec94"
+ "vite.config.ts": "41da32a8af63d515cd0daf4e4f3f4cf82f4a0aa6e02cfe9049016c90350e61b0"
 }

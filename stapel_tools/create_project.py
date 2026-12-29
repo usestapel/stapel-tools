@@ -2317,6 +2317,7 @@ def _billing_dev_hatch_needed(
 
 def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broker: str, task_broker: str = "none", module_config: dict | None = None, env_preset: str = "standalone", feature_libs: list[str] | None = None, want_auth: bool | None = None, want_landing: bool = False, auth_comp=None, theme: str | None = None, shell: str | None = None, slots: dict[str, str] | None = None, navigation: dict | None = None, strict: bool = False, pitch: str = ""):
     from . import ui_wiring
+    from ._signin_delivery import ENV_EXAMPLE_BLOCK, sends_codes
     from ._compose_templates import (
         MONOLITH_COMPOSE_BASE,
         MONOLITH_COMPOSE_LOCAL,
@@ -2390,6 +2391,8 @@ def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broke
         ),
     )
     env_example_text = render_env(MONOLITH_ENV_TEMPLATE, broker, ctx, task_broker)
+    if "notifications" in (feature_libs or []) and sends_codes(auth_comp):
+        env_example_text += ENV_EXAMPLE_BLOCK.replace("{{company_name}}", ctx["company_name"])
     # The prod placeholder names STRIPE_SECRET_KEY, which only the default
     # provider reads: a project running its own PAYMENT_PROVIDER would get a
     # committed prompt for a credential nothing in it consults.
@@ -2473,8 +2476,8 @@ def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broke
             "name; see `reserved-paths.json`) to Django and everything else "
             "to the Vite dev server (hot reload; logs via "
             "`docker compose -f docker-compose.local.yml logs -f frontend`). "
-            "If auth is installed, OTP codes are logged, not sent — see "
-            "the backend's own log."
+            "Sign-in by code sends nothing here: the code is `0000`, and the "
+            "backend's log says so at start."
         ),
         prod_note=(
             "Deploy ONLY via `deploy/deploy.sh [env-file]` — it hard-refuses "
@@ -2682,6 +2685,12 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
         MINIMAL_URLS,
     )
     from ._module_config import render_settings_block
+    from ._signin_delivery import (
+        ENV_EXAMPLE_BLOCK,
+        MINIMAL_SETTINGS_BLOCK,
+        SIGNIN_DELIVERY_PY,
+        sends_codes,
+    )
     slug = ctx["slug"]
     module = slug.replace("-", "_")
     module_cap = "".join(p.capitalize() for p in module.split("_"))
@@ -2717,7 +2726,7 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
 
     # One settings.py with a DJANGO_ENV branch: the posture is live under
     # DJANGO_ENV=prod and prototype otherwise (stapel-auth then mocks OTP and
-    # logs the code), unless --posture prototype declares it everywhere.
+    # sends nothing), unless --posture prototype declares it everywhere.
     from ._auth_model import render_base_posture
     from ._auth_model import resolve as resolve_auth_model
     from ._module_config import inject_unbilled_workspaces
@@ -2757,7 +2766,10 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
         "STAPEL_APPS": stapel_apps_block,
         "STAPEL_URL_INCLUDES": url_includes,
         "STAPEL_MODULE_CONFIG": render_settings_block(module_config) + posture_block,
-        "STAPEL_WIRING": render_wiring(feature_modules, flavor="minimal"),
+        "STAPEL_WIRING": render_wiring(feature_modules, flavor="minimal") + (
+            MINIMAL_SETTINGS_BLOCK
+            if "notifications" in feature_modules and sends_codes(auth_comp) else ""
+        ),
         "JWT_CREATE_USERS_FROM_TOKEN": "False" if is_token_issuer else "True",
         "IDENTITY_ROLE": "token ISSUER" if is_token_issuer else "token CONSUMER",
         # Reference-data seeds (the language catalogue, currencies) a monolith's
@@ -2797,6 +2809,10 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
     env_example_text = r(MINIMAL_ENV_EXAMPLE)
     if billing_unconfigured:
         env_example_text += MINIMAL_BILLING_UNCONFIGURED_BLOCK
+    signin = "notifications" in feature_modules and sends_codes(auth_comp)
+    if signin:
+        env_example_text += ENV_EXAMPLE_BLOCK.replace("{{company_name}}", ctx["company_name"])
+        _write(project_dir / "config" / "signin_delivery.py", SIGNIN_DELIVERY_PY)
     _write(project_dir / ".env.example", env_example_text)
     from ._templates import CELERY_APP_PY, CONFIG_INIT_PY
     _write(project_dir / "config" / "__init__.py", CONFIG_INIT_PY)
@@ -3556,6 +3572,7 @@ def create_project(
     # accounts brings the auth module with it.
     from ._auth_model import merge_auth_axes
     from ._auth_model import resolve as resolve_auth_model
+    from ._signin_delivery import sends_codes
 
     if project_type == "microservices" and (auth_model or auth_kinds or posture):
         print(
@@ -3574,6 +3591,12 @@ def create_project(
         sys.exit(1)
     if auth_comp is not None and auth_comp.needs_auth_module and "auth" not in modules:
         modules = [*modules, "auth"]
+    # stapel-auth only hands a sign-in code over; stapel-notifications sends it.
+    # Without it a stand answers 200 and nobody receives anything.
+    if (project_type != "microservices" and sends_codes(auth_comp)
+            and "notifications" not in _expand_with_requires([m for m in modules if m != "core"])):
+        modules = [*modules, "notifications"]
+        print("  Added notifications: it delivers the sign-in codes of this project.")
     if auth_comp is not None and auth_model is not None:
         if want_auth and not auth_comp.has_login_route:
             print(
@@ -3861,12 +3884,27 @@ def create_project(
 
         print("  " + " && ".join(["python manage.py migrate", *seed_commands(feature_only),
                                   "python manage.py runserver"]))
+        if "auth" in feature_only:
+            print("  # first staff account (it asks for a username and a password):")
+            print("  python manage.py createsuperuser")
     else:
         print("  cd", project_dir)
         print("  docker compose -f docker-compose.local.yml --env-file .env.local up -d   # this machine")
         print("  # a stand: .env was created with generated secrets (SECRET_KEY, "
               "JWT_SECRET_KEY, POSTGRES_PASSWORD) — review, then:")
         print("  deploy/deploy.sh .env")
+        if project_type == "monolith" and "auth" in feature_only:
+            print("  # first staff account on that stand, once it is up (it asks for a password):")
+            print("  " + superuser_command(ctx["service_dir_name"]))
+
+
+def superuser_command(service: str) -> str:
+    """The one command that creates the first staff account of a deployed
+    monolith, run from the project root. ``STAPEL_ENV_FILE`` is what the
+    service file reads its environment from. No ``--email``: the user model
+    takes no such argument."""
+    return ("STAPEL_ENV_FILE=.env docker compose -f docker-compose.yml --env-file .env "
+            f"exec {service} python manage.py createsuperuser")
 
 
 ROOT_COMPOSITION = "stapel.composition.json"
@@ -4156,7 +4194,7 @@ def main():
     parser.add_argument(
         "--posture", choices=["prototype", "live"],
         help="Posture stage of the inherited settings (default live). The "
-             "local settings are always prototype: OTP is mocked and logged "
+             "local settings are always prototype: OTP is mocked (code 0000) "
              "there, never on a live deployment.",
     )
     parser.add_argument(

@@ -585,7 +585,7 @@ EMAIL_BACKEND = "tests.harness.mailtrap.FileMailtrapBackend"
 # library's docs/templates.json, asserted in CI
 # (stapel_tools.template_contract.declared_for).
 TEMPLATES = strict_template_variables(TEMPLATES)  # noqa: F405
-{{DEV_MOCK_PROVIDERS}}"""
+{{STAPEL_TEST_WIRING}}{{DEV_MOCK_PROVIDERS}}"""
 
 
 PROD_SETTINGS = """\
@@ -662,7 +662,7 @@ except ImportError:
 guard_secret("SECRET_KEY", SECRET_KEY)
 guard_secret("JWT_SECRET_KEY", JWT_SECRET_KEY)
 guard_db_password(DATABASES["default"].get("PASSWORD"))
-"""
+{{SIGNIN_PROD}}"""
 
 APP_PY = """\
 from django.apps import AppConfig

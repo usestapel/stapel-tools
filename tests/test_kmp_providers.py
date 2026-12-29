@@ -437,12 +437,12 @@ class TestCli:
         err = capsys.readouterr().err
         assert "--mobile-analytics" in err and "--mobile-push" in err and "need --mobile kmp" in err
 
-    def test_push_refusal_happens_before_anything_is_written(self, tmp_path, capsys):
-        with pytest.raises(SystemExit):
-            self._run(tmp_path, "--modules", "auth", "--auth-model", "public", "--mobile", "kmp",
-                      "--mobile-maven-repo", "local", "--mobile-push")
-        assert "Add notifications to --modules" in capsys.readouterr().err
-        assert not (tmp_path / "mob").exists()
+    def test_push_has_the_notifications_the_sign_in_codes_brought(self, tmp_path):
+        """A selection of auth alone: its codes add notifications, which is
+        what push needs."""
+        project = self._run(tmp_path, "--modules", "auth", "--auth-model", "public", "--mobile", "kmp",
+                            "--mobile-maven-repo", "local", "--mobile-push", "--mobile-id", "example.mob")
+        assert (project / "mobile/stapel.composition.json").is_file()
 
     def test_config_mismatch_is_refused_before_anything_is_written(self, tmp_path, capsys):
         config = _fake_android_config(tmp_path, "com.other.app")

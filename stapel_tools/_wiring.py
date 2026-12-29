@@ -216,6 +216,28 @@ STAPEL_REALTIME = {**STAPEL_REALTIME, "ALLOWED_ORIGINS": list(STAPEL_WS_ALLOWED_
 INSTALLED_APPS = ["daphne", *INSTALLED_APPS]  # noqa: F405
 '''
 
+_REALTIME_TEST = '''
+# The socket origin guard needs an allowlist here too: without one `check` and
+# `migrate` refuse to run (stapel_chat.E014, stapel_core.jwt.E001).
+STAPEL_WS_ALLOWED_ORIGINS = ["http://localhost"]
+STAPEL_REALTIME = {**STAPEL_REALTIME, "ALLOWED_ORIGINS": list(STAPEL_WS_ALLOWED_ORIGINS)}  # noqa: F405
+'''
+
+_SEARCH_TEST = '''
+# The configured search backend is PostgreSQL's (stapel_search.E003 refuses it
+# on sqlite); a run without STAPEL_TEST_DB uses the one that works on both.
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    STAPEL_SEARCH = {**globals().get("STAPEL_SEARCH", {}),
+                     "BACKEND": "stapel_search.backends.naive.NaiveSearchBackend"}
+'''
+
+
+def render_test_wiring(libs: list[str]) -> str:
+    """The hermetic test settings' selection wiring."""
+    return ((_REALTIME_TEST if realtime_selected(libs) else "")
+            + (_SEARCH_TEST if "search" in libs else ""))
+
+
 ASGI_REALTIME_PY = """\
 import os
 

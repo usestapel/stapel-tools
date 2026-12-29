@@ -158,6 +158,14 @@ for key in EMAIL_PROVIDER SMS_PROVIDER; do
     fi
 done
 
+# 6. Sign-in codes nobody can deliver: the stand starts, and refuses every
+#    request for a code until a provider is set.
+for key in EMAIL_PROVIDER SMS_PROVIDER; do
+    if [ "$(lower "$(get "$key")")" = "unconfigured" ]; then
+        echo "check-env: $ENV_FILE: WARNING: $key is unconfigured — a sign-in code on that channel will be refused (see .env.example)." >&2
+    fi
+done
+
 if [ "$fail" -ne 0 ]; then
     echo "" >&2
     echo "check-env: REFUSING to deploy a default/dev env. Generate a real prod env — the default is forbidden (see .env.example; stapel-core prodguard would refuse these values at boot anyway)." >&2

@@ -1,0 +1,421 @@
+{
+ "modules": {
+  "agent": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "agent",
+     "subject_types": [
+      "account",
+      "workspace"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.43.0"
+  },
+  "attributes": {
+   "owners": [],
+   "version": "0.9.6"
+  },
+  "auth": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "auth",
+     "subject_types": [
+      "account"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.58.4"
+  },
+  "billing": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "billing",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.29.2"
+  },
+  "booking": {
+   "owners": [],
+   "version": "0.1.7"
+  },
+  "calendar": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "calendar",
+     "subject_types": [
+      "account"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.8.1"
+  },
+  "categories": {
+   "owners": [],
+   "version": "0.26.1"
+  },
+  "cdn": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "media",
+     "subject_types": [
+      "account",
+      "workspace",
+      "file",
+      "recording"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.36.2"
+  },
+  "chat": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "chat",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.21.2"
+  },
+  "classified": {
+   "owners": [],
+   "version": "0.12.0"
+  },
+  "cms": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "cms",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "core": {
+   "owners": [],
+   "version": "0.109.5"
+  },
+  "courses": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "courses",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "currencies": {
+   "owners": [],
+   "version": "0.1.10"
+  },
+  "delivery": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "delivery",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "docs": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "docs",
+     "subject_types": [
+      "account",
+      "workspace",
+      "document"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.12.0"
+  },
+  "feed": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "feed",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "forms": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "forms",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.6.5"
+  },
+  "geo": {
+   "owners": [],
+   "version": "0.4.2"
+  },
+  "inventory": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "inventory",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "listings": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "listings",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.31.0"
+  },
+  "mailtrap": {
+   "owners": [],
+   "version": "0.2.2"
+  },
+  "moderation": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "moderation",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.10.3"
+  },
+  "notifications": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "notifications",
+     "subject_types": [
+      "account"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.37.1"
+  },
+  "orders": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "orders",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.3.0"
+  },
+  "profiles": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "profile",
+     "subject_types": [
+      "account"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.24.1"
+  },
+  "promotions": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "promotions",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "realtime": {
+   "owners": [],
+   "version": "0.3.2"
+  },
+  "recordings": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "recordings",
+     "subject_types": [
+      "account",
+      "workspace",
+      "meeting",
+      "recording"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.48.3"
+  },
+  "referrals": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "referrals",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "reservations": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "reservations",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.1.0"
+  },
+  "reviews": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "reviews",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.8.1"
+  },
+  "search": {
+   "owners": [],
+   "version": "0.18.8"
+  },
+  "shop": {
+   "owners": [],
+   "version": "0.2.39"
+  },
+  "social": {
+   "owners": [],
+   "version": "0.1.8"
+  },
+  "tasks": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "tasks",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.5.1"
+  },
+  "translate": {
+   "owners": [
+    {
+     "decl": "gdpr.py",
+     "owner": "translations",
+     "subject_types": [
+      "account"
+     ],
+     "via": "GDPRProvider.section"
+    }
+   ],
+   "version": "0.9.1"
+  },
+  "vault": {
+   "owners": [],
+   "version": "0.1.7"
+  },
+  "video": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "video",
+     "subject_types": [
+      "account"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.16.1"
+  },
+  "vocabularies": {
+   "owners": [],
+   "version": "0.4.5"
+  },
+  "workspaces": {
+   "owners": [
+    {
+     "decl": "apps.py",
+     "owner": "workspaces",
+     "subject_types": [
+      "account",
+      "workspace"
+     ],
+     "via": "register_gdpr_owner"
+    }
+   ],
+   "version": "0.44.2"
+  }
+ }
+}

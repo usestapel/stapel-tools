@@ -178,6 +178,10 @@ def proxy_targets_for(modules: list[str]) -> list[dict]:
     for mod in modules:
         for sub in _MODULE_SUB_SURFACES:
             add(f"/{mod}/{sub}", exact=sub.endswith(".json"))
+    # The extra surfaces come after every module's sub-surfaces, the order
+    # create_project writes them in; anything else makes a fresh project's
+    # own file read as stale.
+    for mod in modules:
         for entry in _module_extra_entries(mod):
             add(f"/{entry['path']}", ws=entry["ws"], exact=entry["exact"])
     return out

@@ -2,6 +2,59 @@
 
 ## [Unreleased]
 
+## [0.93.0] — 2026-12-30
+
+A minor: generated projects change (a selection with a sign-in code gets
+`stapel-notifications`, and a stand refuses a code it cannot send).
+
+### Upgrade — generated projects
+
+Nothing changes in an existing project until it is changed by hand. To give one
+the refusal of undeliverable codes, generate a project with the same selection
+and copy `config/signin_delivery.py`, the sign-in block of `prod.py` and the
+`EMAIL_PROVIDER` / `SMS_PROVIDER` lines of `.env.example`; it needs
+`stapel-notifications`. A stand that signs people in by code must then name a
+provider in `.env`, and `COMPANY_NAME` (notifications refuses to start
+without it once it can deliver).
+
+### Changed
+
+- A project with a sign-in that sends a code (email, phone, magic link,
+  password reset) now includes `stapel-notifications`; the generator says so.
+  Sign-in kinds that send nothing add nothing.
+- On a stand, a sign-in code that nothing can deliver is refused with an error
+  instead of answered 200 (`config/signin_delivery.py`, a bus backend; not
+  wired with a message broker). The settings read `EMAIL_HOST` and its
+  neighbours from the environment, which they did not before. `.env.example`
+  lists the providers, and `deploy/check-env.sh` warns while one is
+  unconfigured. A magic link still answers 200: that is stapel-auth's to fix.
+- The local stack says at start that nothing is sent and what the code is.
+
+### Added
+
+- The last lines of the generator give the command that creates the first staff
+  account. It creates none itself.
+- `stapel_tools/data/gdpr-owners.json`: the personal-data owners of every
+  released library at its pin (`scripts/export_gdpr_owners.py`, checked by
+  `make release-check`).
+- `scripts/published_scaffold_check.py`: generates a project with the
+  stapel-tools on PyPI, starts it, builds its front end and signs in by code.
+
+### Fixed
+
+- A selection with `gdpr`, generated with stapel-tools alone installed, got no
+  `DATA_OWNERS` and did not boot.
+- The hermetic test settings of a project with a chat socket or with search
+  failed `check` and `migrate` (`stapel_chat.E014`, `stapel_core.jwt.E001`,
+  `stapel_search.E003`).
+- `stapel-reserved-paths --check` called a freshly generated project with a
+  socket stale.
+- The front-end gate (`make frontend-gate`) also lints and builds with npm, and
+  reports an unreached registry apart from a red build.
+- The generated iOS launch smoke missed the markers an app writes before the
+  log stream attaches (`stapel.push unavailable`): it reads them from a second
+  launch.
+
 ## [0.92.5] — 2026-12-30
 
 ### Upgrade — generated projects

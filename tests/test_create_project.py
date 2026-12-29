@@ -36,7 +36,7 @@ def _pip_entry(key: str) -> str:
 # and a host that lists the label instead is stapel-gdpr's gdpr.E009: the store
 # is inferred remote, never asked, and waits out OWNER_TIMEOUT_HOURS.
 GDPR_CONFIG = {"gdpr": {
-    "DATA_OWNERS": {"auth": ["account"], "profile": ["account"]},
+    "DATA_OWNERS": {"auth": ["account"], "notifications": ["account"], "profile": ["account"]},
     "DATA_OWNERS_VERSION": "2026-01-01.1",
 }}
 

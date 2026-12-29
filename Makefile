@@ -135,6 +135,7 @@ release-check:
 	$(RELEASE_CHECK_SH)
 	$(PYTHON) scripts/check_release_version.py
 	$(PYTHON) scripts/check_pypi_pins.py --strict
+	$(PYTHON) scripts/export_gdpr_owners.py --check
 	$(PYTHON) scripts/check_registry_index.py
 	$(PYTHON) scripts/scaffold_frontend_gate.py
 	$(MAKE) --no-print-directory check PYTHON="$(PYTHON)"

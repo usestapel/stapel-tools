@@ -154,9 +154,8 @@ VITE_BACKEND_TARGET=http://{backend_upstream}
 # gunicorn workers) instead of the prod RUN_CMD in .env/.env.example.
 RUN_CMD=python manage.py runserver 0.0.0.0:8000
 
-# ─── Email (dev mock — stapel-notifications defaults EMAIL_PROVIDER/
-# SMS_PROVIDER to "mock" already; nothing to set here for that). The
-# non-notifications DEFAULT_FROM_EMAIL below is cosmetic only.
+# ─── Email: the local stack mocks the sign-in codes (the code is 0000), so
+# nothing is sent and no provider is set. DEFAULT_FROM_EMAIL is cosmetic.
 DEFAULT_FROM_EMAIL={company_name} <{company_email}>
 """
 

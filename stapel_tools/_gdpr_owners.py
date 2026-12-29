@@ -67,6 +67,7 @@ boot checks see, so both are listed.
 from __future__ import annotations
 
 import ast
+import json
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -79,6 +80,16 @@ from .adoption_lint import (
     _string_env,
     locate_module_dir,
 )
+
+#: The owners of every released library at its registry pin
+#: (``scripts/export_gdpr_owners.py``): what the generator answers with when no
+#: checkout is named. A generator installed alone has no library to read.
+SHIPPED = Path(__file__).parent / "data" / "gdpr-owners.json"
+
+
+def shipped_owners() -> dict[str, dict]:
+    return json.loads(SHIPPED.read_text(encoding="utf-8"))["modules"]
+
 
 #: The module that HOSTS the registry — it declares no store of its own, and
 #: its ``apps.py`` registers whatever ``settings.GDPR_PROVIDERS`` names rather
@@ -421,9 +432,32 @@ def read_owner_declarations(
     """
     if module == GDPR_HOST:
         return []
+    if workspace_root is None:
+        row = shipped_owners().get(module)
+        if row is not None:
+            return [
+                OwnerDeclaration(
+                    module=module, owner=entry["owner"],
+                    subject_types=tuple(entry["subject_types"]),
+                    via=entry["via"], decl=entry["decl"],
+                )
+                for entry in row["owners"]
+            ]
     mod_dir = _module_dir(module, workspace_root)
     if mod_dir is None:
+        if workspace_root is None:
+            raise SystemExit(
+                f"Error: stapel-tools cannot know which personal data stapel-{module} "
+                f"stores: the release it ships with has no owner list for it and the "
+                f"library is not installed here. Drop {module} or gdpr, or pass "
+                f'STAPEL_GDPR["DATA_OWNERS"] through --module-config.'
+            )
         return []
+    return _declarations_in(module, mod_dir)
+
+
+def _declarations_in(module: str, mod_dir: Path) -> list[OwnerDeclaration]:
+    """The owners the library source at *mod_dir* declares."""
 
     seams = _seams()
     trees = _decl_trees(mod_dir, seams)

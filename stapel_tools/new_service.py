@@ -20,6 +20,12 @@ from pathlib import Path
 from typing import Optional
 
 from ._boot_templates import SCHEMA_HEALTH_PY
+from ._signin_delivery import (
+    DEV_CODE_NOTICE,
+    PROD_SETTINGS_BLOCK,
+    SIGNIN_DELIVERY_PY,
+    sends_codes,
+)
 from ._templates import (
     ADMIN_PY,
     APP_PY,
@@ -150,6 +156,11 @@ def make_context(
         comp = None
     module_config = merge_auth_axes(module_config, comp)
     dev_mock_providers = render_local_posture(comp)
+    # A sign-in door that sends a code, with the module that delivers it: the
+    # stand refuses what it cannot send, the local stack says what the code is.
+    signin = sends_codes(comp) and {"stapel_auth", "stapel_notifications"} <= set(apps)
+    if signin:
+        dev_mock_providers += DEV_CODE_NOTICE
     from ._wiring import (
         boot_smoke_extra,
         instance_workspace_selected,
@@ -161,6 +172,7 @@ def make_context(
         render_bootstrap_starter,
         render_dev_wiring,
         render_pytest_plugins,
+        render_test_wiring,
         render_wiring,
         scopes_py,
     )
@@ -198,6 +210,8 @@ def make_context(
         "FUNCTION_TRANSPORT": function_transport,
         "TASK_DISPATCH": task_dispatch,
         "DEV_MOCK_PROVIDERS": dev_mock_providers,
+        "SIGNIN_PROD": PROD_SETTINGS_BLOCK if signin else "",
+        "STAPEL_TEST_WIRING": render_test_wiring(selected_keys),
         # Selection-derived wiring (_wiring): composite defaults, realtime,
         # beat schedule, required middleware — at the end of base.py.
         "STAPEL_WIRING": render_wiring(selected_keys, flavor="monolith"),
@@ -363,6 +377,8 @@ def generate_service_files(root: Path, ctx: dict) -> dict[Path, str]:
         root / d / "tests" / "test_pg_profile.py": TEST_PG_PROFILE_PY,
         root / d / "var" / "mailtrap" / ".gitkeep": "",
         root / f"{d}.yml": render(SERVICE_YML, ctx),
+        **({root / d / "config" / "signin_delivery.py": SIGNIN_DELIVERY_PY}
+           if ctx.get("SIGNIN_PROD") else {}),
     }
     if ctx.get("HAS_MODERATION"):
         from ._wiring import ENSURE_MODERATION_LEAD_PY

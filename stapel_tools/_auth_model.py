@@ -22,7 +22,7 @@ to hand edits:
 * **Is it launched** (``stage``): the posture's ``stage``. ``live`` (default)
   in the inherited base settings; the local settings module (``dev.py``)
   always declares ``prototype``, so stapel-auth (>= 0.38) resolves mock OTP
-  there by itself and logs the code. No ``USE_MOCK_*`` line is ever written.
+  there by itself; the code is ``MOCK_OTP_CODE``. No ``USE_MOCK_*`` line is ever written.
 """
 from __future__ import annotations
 
@@ -277,7 +277,7 @@ def render_base_posture(comp: AuthComposition | None, *, stage_expr: str | None 
 # Who may get an account here and whether the deployment is launched. The
 # preset's values are spread UNDER any explicit STAPEL_AUTH / STAPEL_WORKSPACES
 # key above; stapel_core.presets.E001/W001 report every difference at boot.
-# stage="prototype" makes stapel-auth mock OTP (the code is logged, never
+# stage="prototype" makes stapel-auth mock OTP (the code is fixed, nothing is
 # sent); flip it to "live" before the deployment is advertised.
 from stapel_core.django.presets import {comp.preset_name}  # noqa: E402
 
@@ -301,7 +301,7 @@ def render_local_posture(comp: AuthComposition | None) -> str:
 
 # ─── Local posture: prototype stage ─────────────────────────────────────────
 # This machine is never a launched deployment. Declaring the prototype stage
-# makes stapel-auth mock OTP by itself: the code is logged by this service,
+# makes stapel-auth mock OTP by itself: the code is MOCK_OTP_CODE (0000),
 # registration and sign-in complete without an SMS or mail provider. The
 # base posture's live floor pins the mock keys off; they are dropped here so
 # the stage decides. No USE_MOCK_* value is written anywhere.

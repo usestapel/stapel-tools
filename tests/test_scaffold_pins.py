@@ -2,6 +2,7 @@
 skipped release."""
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -43,3 +44,20 @@ def test_billing_stays_below_the_skipped_release(tmp_path):
              if line.startswith("stapel-billing")]
     assert lines
     assert all(line.endswith(",<0.30") for line in lines), lines
+
+
+def test_the_front_end_gate_tells_a_network_failure_from_a_red_build(tmp_path):
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import scaffold_frontend_gate as gate
+
+    def step(name: str, output: str) -> str:
+        code = f"import sys; print({output!r}); sys.exit(1)"
+        return gate.run_step(name, [sys.executable, "-c", code], tmp_path)
+
+    assert step("install", "ERR_PNPM_META_FETCH_FAIL  GET https://r/x: ECONNRESET") == "network"
+    assert step("npm install", "npm error code ENOTFOUND") == "network"
+    assert step("install", "ERR_PNPM_NO_MATCHING_VERSION  No matching version") == "red"
+    # A build that merely prints such a word is still a red build.
+    assert step("build", "src/x.ts: error TS2307: ETIMEDOUT") == "red"
