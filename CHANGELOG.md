@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.92.5] — 2026-12-29
+## [0.92.5] — 2026-12-30
 
 ### Upgrade — generated projects
 
@@ -35,71 +35,22 @@
   `stapel.composition.json` records, which then name this version's pair
   releases; it does not touch `package.json` or the lockfile, so a project that
   keeps its old pins gets records that do not describe what it installs.
-- **Before moving the pins**, read the Upgrade notes of each library between
-  your release and the one below, in its own CHANGELOG. The steps a host has to
-  take:
-  - stapel-chat 0.21.0: `chat.message*` events no longer carry the body or the
-    attachments. Change every subscriber (webhook filters and analytics bridges
-    too) BEFORE the upgrade, or set `EVENTS_CARRY_CONTENT` for the meantime.
-  - stapel-chat 0.20.0: the workspace boundary (on by itself where
-    stapel-workspaces is installed), migrations 0014 and 0015, and a rollout
-    order.
-  - stapel-chat 0.21.2: with a stapel-cdn, chat needs its `cdn.ownership`;
-    clients handle 403 and 503 on a send with attachments.
-  - stapel-cdn 0.36: a minimal project with `cdn` fails `manage.py check` with
-    `stapel_cdn.storage.E006` until `config/settings.py` has
-    `MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))`. Every
-    process that records references or erases needs that volume.
-  - stapel-cdn 0.36: `manage.py cdn_claims_sync` is mandatory before deletion
-    is switched on (until a second run reports `added: 0`); migrate, then run
-    `cdn_probe_storage --all-trees-mounted` once (0.36.1).
-  - stapel-core 0.107.1: an empty or shipped `SECRET_KEY` refuses the start; with
-    a secrets provider, it must hold the keys.
-  - stapel-core 0.107.2 and 0.107.3: check that `REST_FRAMEWORK` declared without
-    the core app is what you mean; list other redirect hosts.
-  - stapel-core 0.108.0: a project with its own `CORS_ALLOW_HEADERS` adds
-    `x-stapel-expected-account`.
-  - stapel-core 0.109.0: migrate (`stapel_outbox.0002`) before the new code;
-    `sweep_outbox --apply` deletes, so choose the retention first.
-  - stapel-core 0.109.2 (NATS): raise `STAPEL_BUS_PUBLISH_TIMEOUT` if acks are
-    slower than 3 s.
-  - stapel-core 0.109.4 and 0.109.5: decide on `STAPEL_JWT_COOKIE_CSRF`; a
-    client that opens a socket with an empty or unread token form is refused.
-  - stapel-auth 0.57.2 and 0.57.3: services holding user copies reconcile them,
-    in the order given there.
-  - stapel-auth 0.58.0 and 0.58.1: `migrate`; run `auth_pending_changes` before
-    the beat is started.
-  - stapel-auth 0.58.2 and 0.58.3 (with `STAPEL_JWT_COOKIE_CSRF`): another-origin
-    front ends go into `CSRF_TRUSTED_ORIGINS` or move to `auth-react` 0.37.3.
-  - stapel-gdpr 0.10.1 and 0.10.2: migrate; a host with user copies names them in
-    the inventory; code that erases an active account says
-    `close_active_account=True`.
-  - stapel-gdpr 0.10.3: closing inactive accounts is off now; follow its order
-    for accounts already in grace.
-  - stapel-workspaces 0.44.2: a role ranked at or above `owner` warns (W007).
-  - stapel-profiles 0.24.1: set the contact-reveal retention before the first
-    `sweep_contact_reveals --apply`.
-  - stapel-tasks 0.5.1: drop your own assignee notification on creation.
-  - stapel-search 0.18.6: the `pg_trgm` index where the database role could not
-    create the extension.
-  - stapel-video 0.16.1: a copied nginx reachability recipe needs the CORS
-    header.
-  - stapel-moderation 0.10.3: read its note on paid calls and timeouts for
-    content with both inline images and refs.
-  - stapel-notifications 0.37.1: alerts on `provider_failed` also select
-    `outcome_unknown`.
-  - `@stapel/core` 0.41.0: a menu entry is current on the pages beneath it
-    (`"exact": true` restores); `icon` may be absent, so code reading it checks.
-  - `@stapel/auth-react` 0.36.0: compile break for a host's own or mocked
-    `AuthSession` / `AuthApi`; 0.37.0 removes the `stapel-auth-otp-N` class.
-  - `@stapel/chat-react` 0.30: `kind` and `membership` are string unions, and
-    `ChatErrorCode` has two new members (compile break).
-  - `@stapel/cdn-react` 0.11.2: `CdnErrorCode` has two new members.
-  - `@stapel/listings-react` 0.45.0: its page roots are stacking contexts;
-    0.46.2 needs `@stapel/image` 0.7.0.
-  - `@stapel/billing-react` 0.16.0 types `checkout_url` and `portal_url` as
-    `string | null`; `@stapel/notifications-react` 0.17.0 passes on only web,
-    `mailto:`, `tel:` and path push links.
+- **Before moving the pins of a project that already runs**, read the Upgrade
+  section of EVERY release of every library between the version you have and the
+  one listed under "Changed", and take its steps in the order given there. It is
+  in the `CHANGELOG.md` of the library's repository at the release tag; the
+  PyPI packages do not carry it. They are not repeated here: several are
+  mandatory, some come BEFORE the new code starts (migrations, probes, changes
+  in subscribers), and some repair stored data once. The libraries with such
+  steps in this range are stapel-core, stapel-auth, stapel-cdn, stapel-chat and
+  stapel-gdpr; look at the others as well. On the front end look at the minor
+  releases first: some do not compile until your own code is changed.
+- Two we have seen stop a project at once; the list is not complete. `stapel-cdn` 0.36 in a minimal project:
+  `manage.py check` fails with `stapel_cdn.storage.E006` until
+  `config/settings.py` has
+  `MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))`; new projects
+  have it. `stapel-core` 0.107.1: an empty or shipped `SECRET_KEY` refuses the
+  start.
 - A project generated with `tasks` before this version has the backend only.
   Its frontend does not gain the screens by itself.
 
@@ -146,6 +97,8 @@
   fail for 24 hours after each release of ours. `frontend/pnpm-workspace.yaml`
   now exempts the `@stapel/*` scope through `minimumReleaseAgeExclude`; the
   age rule is unchanged for every other dependency.
+- A minimal project with `cdn` sets `MEDIA_ROOT`, which stapel-cdn 0.36 requires;
+  without it `manage.py check` fails.
 - The navigation plan's note for internal accounts says where the sign-in
   screen is drawn: on a page of its own, without the shell (`signInLayout:
   standalone`, the default of an app header). It said "inside the shell".
