@@ -35,7 +35,7 @@ PYTHON ?= python
 # `preset-gate` holds every composite's installed preset.py equal to
 # STAPEL_LIBS (apps, order, mounts, defaults shape, frontend pairs). It reads
 # the INSTALLED composites, so it needs the `test` extra.
-.PHONY: cdn-inversion kmp-vendor check lint test nav-sync sibling-lint peer-graph pins-check index-check hooks-doctor preset-gate composite-gates golden golden-update registry-export registry-export-check release-check
+.PHONY: cdn-inversion kmp-vendor check lint test nav-sync sibling-lint peer-graph pins-check index-check hooks-doctor preset-gate composite-gates frontend-gate golden golden-update registry-export registry-export-check release-check
 
 check: hooks-doctor lint sibling-lint nav-sync kmp-vendor registry-export-check preset-gate golden test
 
@@ -88,6 +88,12 @@ preset-gate:
 composite-gates:
 	$(PYTHON) scripts/composite_gates.py
 
+# Network, node and pnpm: generated projects' front ends install from the
+# registry with package.json as written, then build and test. Not part of
+# `check` (which runs offline).
+frontend-gate:
+	$(PYTHON) scripts/scaffold_frontend_gate.py
+
 peer-graph:
 	$(PYTHON) scripts/check_npm_peer_graph.py
 
@@ -121,6 +127,7 @@ test:
 #   check_release_version  tree clean, HEAD == origin/main, v<version> unused, CHANGELOG section
 #   pins (strict)          PIN001/PIN002/PIN003 against PyPI — the blocking pin gate
 #   check_registry_index   every PyPI and npm pin exists on its index (needs npm)
+#   scaffold_frontend_gate generated front ends install, build and test (needs pnpm)
 #   check                  everything CI runs that a laptop can run
 RELEASE_CHECK_SH ?= sh ./release-check.sh
 
@@ -129,5 +136,6 @@ release-check:
 	$(PYTHON) scripts/check_release_version.py
 	$(PYTHON) scripts/check_pypi_pins.py --strict
 	$(PYTHON) scripts/check_registry_index.py
+	$(PYTHON) scripts/scaffold_frontend_gate.py
 	$(MAKE) --no-print-directory check PYTHON="$(PYTHON)"
 	@echo "release-check: every pre-tag gate is green — tag with: git tag -a v<version> -m ... && git push origin v<version>"

@@ -39,7 +39,8 @@ def test_every_gate_green_is_exit_0_and_runs_them_all(tmp_path):
     ran = (tmp_path / "ran.log").read_text()
     for gate in ("check_release_version.py", "check_pypi_pins.py --strict",
                  "stapel_tools.hooks doctor", "check_nav_manifest_sync.py",
-                 "stapel_tools.composition.kmp.vendor --check", "golden_scaffold.py", "pytest"):
+                 "stapel_tools.composition.kmp.vendor --check", "golden_scaffold.py", "pytest",
+                 "scaffold_frontend_gate.py"):
         assert gate in ran, gate
     assert "every pre-tag gate is green" in result.stdout
 
