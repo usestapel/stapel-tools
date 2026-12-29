@@ -49,7 +49,7 @@ xcrun simctl install "$UDID" "$APP"
 LOG="$OUT/app.log"
 : >"$LOG"
 xcrun simctl spawn "$UDID" log stream --level info --style compact \
-    --predicate 'process == "{{IOS_PRODUCT}}" AND eventMessage CONTAINS "stapel."' >"$LOG" 2>&1 &
+    --predicate 'process == "{{IOS_PRODUCT}}" AND eventMessage CONTAINS "stapel."' >>"$LOG" 2>&1 &
 STREAM=$!
 trap 'kill $STREAM 2>/dev/null || true' EXIT
 sleep 2
@@ -59,8 +59,16 @@ wait_for() { # pattern seconds
     echo "[ios-smoke] '$1' did not appear within $2 s"; tail -20 "$LOG"; return 1
 }
 
+# `log stream` attaches some time after it starts and never shows what was written before. The
+# app's first lines (the vendor providers, at graph start) come before `stapel.app.ready`, so the
+# first launch only proves the stream is attached and the markers are read from the second one.
 echo "[ios-smoke] launch"
 xcrun simctl launch "$UDID" "$BUNDLE_ID" >"$OUT/launch.txt"
+wait_for 'stapel\.' 60
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+: >"$LOG"
+echo "[ios-smoke] relaunch with the log stream attached"
+xcrun simctl launch "$UDID" "$BUNDLE_ID" >>"$OUT/launch.txt"
 wait_for 'stapel.app.ready' 60
 wait_for 'stapel.nav ' 30
 {{SMOKE_MARKERS}}xcrun simctl io "$UDID" screenshot "$OUT/launched.png" >/dev/null

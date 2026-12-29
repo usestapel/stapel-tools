@@ -1,7 +1,7 @@
 {
  "mobile/.gitignore": "34deccf53fa66b2aa8f6cd186ea17d3984b64ec373c11a1f925fe432bf72114e",
  "mobile/Makefile": "792715965392d4270f2c4b8527f02a8ea336af2e3e93d8574834f71ec695c739",
- "mobile/README.md": "6ee3b7ebd6233647a3f0e7845b56e650dec6d7ee767972239299f6affd8c7a71",
+ "mobile/README.md": "da29197f4602bed288c697e1bc03aae37ca2a7e74c7cc1cf712a39c790444b0d",
  "mobile/androidApp/build.gradle.kts": "4a531529fdccd93549ae5fd2f390a0c12fc890a88b9e4763e422995760aafcf1",
  "mobile/androidApp/src/main/AndroidManifest.xml": "a0ece2e313950e885b9d7c4beafaf51dbbe74f69f181ffa445558354d2c6a73e",
  "mobile/androidApp/src/main/kotlin/golden/android/MainActivity.kt": "601edc798f83a2704cb589c31d91cc75203cb8df8026b5d0abc4e9aa25ebdf05",
@@ -23,7 +23,7 @@
  "mobile/iosApp/iosApp/Info.plist": "185ecfa2aa95fb8339bf8d7cd3af7dfd84a7ea26efd099f02e97a5464029f76d",
  "mobile/iosApp/iosApp/Preview Content/Preview Assets.xcassets/Contents.json": "3068ae11b833a8ea03990d2ea2a2b5fe7b3c47fbda56de956a4b84888f6c6af8",
  "mobile/iosApp/iosApp/iOSApp.swift": "b4ca8a4e7e42e86eecd726cb4d6ca5b28d29fa4d4e00e154d746e4a6115d7f3d",
- "mobile/scripts/ios-smoke.sh": "be36d8ba5df9feee274e78516325656a60726039310d5fe6a9d9ef5d2fdc80d6",
+ "mobile/scripts/ios-smoke.sh": "7788c9c8fc3f5f39d9e3767cdeaa37797fadf106626c72e8007d5c34fe067dd0",
  "mobile/scripts/mobile-check.sh": "4c7c54a11e4c4bd5160f082adcb8f41aab61ba0f596edfa116c0d65cb9ec969e",
  "mobile/settings.gradle.kts": "b7004cfbb3ab8783529678aaa8556ce9b5321e3e653828b88f81a9154d004b59",
  "mobile/shared/build.gradle.kts": "f73c4a862f28cd23c6a9242e63da50864052c517a235fb98bc6a55edc9586f92",
@@ -36,10 +36,10 @@
  "mobile/shared/src/jvmMain/kotlin/golden/DesktopApp.kt": "3d6559cbca0b51152268e04a8030507de4e288cd66caf5ad1cc8fb040e6e08e8",
  "mobile/shared/src/jvmTest/kotlin/golden/TestPlatform.jvm.kt": "cf74a6d46b398fac8e870174c8909e2b67e5915cd25d6a8804af69fba8c3427a",
  "mobile/shared/src/walkTest/kotlin/golden/SignInWalkTest.kt": "436decf1b5dcaf46d8f73070fb9d61f63492c9dcfed0fe0ddbbf73c317fb6ddc",
- "mobile/stapel.composition.json": "cf4e091f32d9c79c38894414c7798c1dd55c5343b5f5cd589a74dfefd2f89225",
+ "mobile/stapel.composition.json": "a0954f4a1a082a33d64ed46515e3b7d830a3b084d625b0caa161ca21038e29b6",
  "mobile/stapel.environments.json": "eea78f4ea7d97ff5fb85557a0648c4073e1c1ed22155f197badd701c00fe99b3",
  "mobile/stapel.theme.json": "193d9e0e93526712d50590c1fcef148f3074e57809d6b545a148a5fccce1bf90",
- "service-configs/nginx/nginx.conf": "9682e15a85ff6e67e194d8c7108922d2e65398594e819dd9b7e1abbcc5c856f1",
+ "service-configs/nginx/nginx.conf": "3eea5548f4d466334a75ca9e12c20307758c518c2796490639f718f5856ed4bc",
  "service-configs/nginx/well-known/apple-app-site-association": "edb79008810f148e0940109f0f64c8340db6e9f0ff1f8e88e987b785a913485a",
  "service-configs/nginx/well-known/assetlinks.json": "4d635107bb4c06fb804e9f59aa42ed0bd99acbe293026d5f1cba3ff7b3516f20"
 }
