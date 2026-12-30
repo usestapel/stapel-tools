@@ -84,17 +84,19 @@ def check(work: Path, port: int, keep: bool, tools: str, log) -> str:
     bin_dir = work / "venv" / ("Scripts" if os.name == "nt" else "bin")
     python = str(bin_dir / "python")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "STAPEL_"))}
-    run("install stapel-tools", [python, "-m", "pip", "install", "--no-cache-dir", tools],
-        log, env=env)
+    # -I and cwd: run from a checkout, its own metadata would answer for the venv's.
+    run("install stapel-tools", [python, "-I", "-m", "pip", "install", "--no-cache-dir", tools],
+        log, env=env, cwd=work)
     version = subprocess.run(
-        [python, "-c", "from importlib.metadata import version; print(version('stapel-tools'))"],
-        capture_output=True, text=True, env=env).stdout.strip()
+        [python, "-I", "-c",
+         "from importlib.metadata import version; print(version('stapel-tools'))"],
+        capture_output=True, text=True, env=env, cwd=work).stdout.strip()
     run("generate", [
         str(bin_dir / "stapel-create-project"), NAME, "--type", "monolith",
         "--title", "Check", "--url", "https://pubcheck.test", "--company-name", "Check",
         "--company-email", "hi@pubcheck.test", "--modules", "auth", "--no-submodules",
         "--no-git", "--output-dir", str(work),
-    ], log, env=env, stdin=subprocess.DEVNULL)
+    ], log, env=env, cwd=work, stdin=subprocess.DEVNULL)
     project = work / NAME
     env["HTTP_PORT"] = str(port)
     compose = ["docker", "compose", "-p", f"stapel-{NAME}-{os.getpid()}",
@@ -139,6 +141,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--keep", action="store_true", help="leave the stack and the files")
     parser.add_argument("--tools", default="stapel-tools", help="what pip installs")
     args = parser.parse_args(argv)
+    if Path(args.tools).exists():
+        args.tools = str(Path(args.tools).resolve())
     work = Path(tempfile.mkdtemp(prefix="stapel-pubcheck-"))
     log_path = work / "check.log"
     try:
