@@ -47,7 +47,7 @@ STEPS = (
 _NETWORK = re.compile(
     r"ERR_PNPM_(META_)?FETCH_(FAIL|5\d\d|429)|ERR_SOCKET_TIMEOUT|ECONNRESET|ECONNREFUSED"
     r"|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|ERR_PNPM_TARBALL_FETCH|npm error network"
-    r"|request to https?://\S+ failed")
+    r"|request to https?://\S+ failed|npm (error|ERR!) code E(500|502|503|504|429)\b")
 
 
 def run_step(step: str, command: list[str], cwd: Path) -> str:

@@ -1250,7 +1250,7 @@ FRONTEND_REACT_ANTD_DEPS = {
     #
     # 0.24.0 (2026-12-23): `npm view @stapel/tokens-antd version` -> 0.24.0;
     # it depends on `@stapel/tokens` ^0.10.0 (PUBLIC_DEV_DEPS).
-    "@stapel/tokens-antd": "0.24.1",
+    "@stapel/tokens-antd": "0.24.2",
 }
 
 # Scripted-fullstack navigation (P1) — router deps for the generated
@@ -1464,7 +1464,8 @@ FRONTEND_IMAGE_PACKAGE = "@stapel/image"
 # 2026-12-16): what npm serves; every pair's peer range admits it.
 # 0.6.2 (`npm view @stapel/image version`, 2026-12-17).
 # 0.6.3 (`npm view @stapel/image version`, 2026-12-23).
-FRONTEND_IMAGE_VERSION = "0.7.1"
+# 0.8.0 (`npm view @stapel/image version`, 2026-12-30).
+FRONTEND_IMAGE_VERSION = "0.8.0"
 
 
 # Broker per project type: minimal never gets one, microservices requires one
@@ -2317,7 +2318,7 @@ def _billing_dev_hatch_needed(
 
 def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broker: str, task_broker: str = "none", module_config: dict | None = None, env_preset: str = "standalone", feature_libs: list[str] | None = None, want_auth: bool | None = None, want_landing: bool = False, auth_comp=None, theme: str | None = None, shell: str | None = None, slots: dict[str, str] | None = None, navigation: dict | None = None, strict: bool = False, pitch: str = ""):
     from . import ui_wiring
-    from ._signin_delivery import ENV_EXAMPLE_BLOCK, sends_codes
+    from ._signin_delivery import env_example_block, sends_codes
     from ._compose_templates import (
         MONOLITH_COMPOSE_BASE,
         MONOLITH_COMPOSE_LOCAL,
@@ -2392,7 +2393,8 @@ def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broke
     )
     env_example_text = render_env(MONOLITH_ENV_TEMPLATE, broker, ctx, task_broker)
     if "notifications" in (feature_libs or []) and sends_codes(auth_comp):
-        env_example_text += ENV_EXAMPLE_BLOCK.replace("{{company_name}}", ctx["company_name"])
+        env_example_text += env_example_block(
+            ctx["company_name"], brokered=(broker, task_broker) != ("none", "none"))
     # The prod placeholder names STRIPE_SECRET_KEY, which only the default
     # provider reads: a project running its own PAYMENT_PROVIDER would get a
     # committed prompt for a credential nothing in it consults.
@@ -2477,7 +2479,9 @@ def _create_monolith(project_dir: Path, ctx: dict, stapel_apps: list[str], broke
             "to the Vite dev server (hot reload; logs via "
             "`docker compose -f docker-compose.local.yml logs -f frontend`). "
             "Sign-in by code sends nothing here: the code is `0000`, and the "
-            "backend's log says so at start."
+            "backend's log says so at start. Staff and superusers are refused "
+            f"that code: they sign in at `/{slug}/admin/` with a password "
+            "(locally `admin` / `admin`, from `.env.local`)."
         ),
         prod_note=(
             "Deploy ONLY via `deploy/deploy.sh [env-file]` — it hard-refuses "
@@ -2686,7 +2690,7 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
     )
     from ._module_config import render_settings_block
     from ._signin_delivery import (
-        ENV_EXAMPLE_BLOCK,
+        env_example_block,
         MINIMAL_SETTINGS_BLOCK,
         SIGNIN_DELIVERY_PY,
         sends_codes,
@@ -2811,7 +2815,7 @@ def _create_minimal(project_dir: Path, ctx: dict, feature_modules: list[str] | N
         env_example_text += MINIMAL_BILLING_UNCONFIGURED_BLOCK
     signin = "notifications" in feature_modules and sends_codes(auth_comp)
     if signin:
-        env_example_text += ENV_EXAMPLE_BLOCK.replace("{{company_name}}", ctx["company_name"])
+        env_example_text += env_example_block(ctx["company_name"])
         _write(project_dir / "config" / "signin_delivery.py", SIGNIN_DELIVERY_PY)
     _write(project_dir / ".env.example", env_example_text)
     from ._templates import CELERY_APP_PY, CONFIG_INIT_PY
@@ -4194,8 +4198,9 @@ def main():
     parser.add_argument(
         "--posture", choices=["prototype", "live"],
         help="Posture stage of the inherited settings (default live). The "
-             "local settings are always prototype: OTP is mocked (code 0000) "
-             "there, never on a live deployment.",
+             "local settings are always prototype: OTP is mocked (code 0000, "
+             "refused to staff and superusers, who sign in to the Django admin "
+             "with a password) there, never on a live deployment.",
     )
     parser.add_argument(
         "--theme", metavar="PRESET|PATH",

@@ -11,6 +11,7 @@ import pytest
 
 from stapel_tools import _gdpr_owners, _signin_delivery
 from stapel_tools.create_project import STAPEL_LIBS, create_project, superuser_command
+from stapel_tools._signin_delivery import env_example_block
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MODULES = sorted(k for k in STAPEL_LIBS if k != "core")
@@ -193,3 +194,13 @@ def test_the_bus_refuses_what_cannot_be_delivered(monkeypatch, provider, extra, 
     else:
         scope["SignInBus"]().publish("notification.requested", event)
         assert carried == [event]
+
+
+def test_a_broker_project_is_told_nothing_refuses():
+    plain = env_example_block("Acme")
+    brokered = env_example_block("Acme", brokered=True)
+    assert "a code request is refused" in plain
+    assert "is refused" not in brokered and "NOT refused" in brokered
+    assert "consume_notifications" in brokered
+    for text in (plain, brokered):
+        assert "{{" not in text and "\nCOMPANY_NAME=Acme\n" in text

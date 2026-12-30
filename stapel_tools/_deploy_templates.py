@@ -160,11 +160,18 @@ done
 
 # 6. Sign-in codes nobody can deliver: the stand starts, and refuses every
 #    request for a code until a provider is set.
-for key in EMAIL_PROVIDER SMS_PROVIDER; do
-    if [ "$(lower "$(get "$key")")" = "unconfigured" ]; then
-        echo "check-env: $ENV_FILE: WARNING: $key is unconfigured — a sign-in code on that channel will be refused (see .env.example)." >&2
+#    With a message broker nothing is refused (see .env.example).
+if [ -n "$(get STAPEL_BUS_BACKEND)" ]; then
+    if [ -n "$(get EMAIL_PROVIDER)$(get SMS_PROVIDER)" ]; then
+        echo "check-env: $ENV_FILE: WARNING: sign-in codes go to the message broker and are not refused; they are sent only while 'manage.py consume_notifications' runs, and the generated compose does not start it." >&2
     fi
-done
+else
+    for key in EMAIL_PROVIDER SMS_PROVIDER; do
+        if [ "$(lower "$(get "$key")")" = "unconfigured" ]; then
+            echo "check-env: $ENV_FILE: WARNING: $key is unconfigured — a sign-in code on that channel will be refused (see .env.example)." >&2
+        fi
+    done
+fi
 
 if [ "$fail" -ne 0 ]; then
     echo "" >&2

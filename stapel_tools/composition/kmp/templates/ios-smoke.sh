@@ -54,21 +54,30 @@ STREAM=$!
 trap 'kill $STREAM 2>/dev/null || true' EXIT
 sleep 2
 
+PID="" # of the launch whose lines count; empty: any
+launch() { # launch arguments
+    local out
+    out="$(xcrun simctl launch "$UDID" "$BUNDLE_ID" "$@")"
+    echo "$out" >>"$OUT/launch.txt"
+    PID="${out##*: }"
+}
+app_log() { if [[ -n "$PID" ]]; then grep -F "[$PID:" "$LOG" || true; else cat "$LOG"; fi; }
 wait_for() { # pattern seconds
-    for _ in $(seq 1 "$2"); do grep -q "$1" "$LOG" && return 0; sleep 1; done
+    for _ in $(seq 1 "$2"); do app_log | grep "$1" >/dev/null && return 0; sleep 1; done
     echo "[ios-smoke] '$1' did not appear within $2 s"; tail -20 "$LOG"; return 1
 }
 
 # `log stream` attaches some time after it starts and never shows what was written before. The
 # app's first lines (the vendor providers, at graph start) come before `stapel.app.ready`, so the
-# first launch only proves the stream is attached and the markers are read from the second one.
+# first launch only proves the stream is attached and the markers are read from the second one, by
+# its process id. The stream's own header repeats the predicate: only an app line is proof.
 echo "[ios-smoke] launch"
-xcrun simctl launch "$UDID" "$BUNDLE_ID" >"$OUT/launch.txt"
-wait_for 'stapel\.' 60
+: >"$OUT/launch.txt"
+launch
+PID="" wait_for 'INFO stapel\.' 60
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
-: >"$LOG"
 echo "[ios-smoke] relaunch with the log stream attached"
-xcrun simctl launch "$UDID" "$BUNDLE_ID" >>"$OUT/launch.txt"
+launch
 wait_for 'stapel.app.ready' 60
 wait_for 'stapel.nav ' 30
 {{SMOKE_MARKERS}}xcrun simctl io "$UDID" screenshot "$OUT/launched.png" >/dev/null
@@ -82,7 +91,7 @@ if grep -q "stapel.link $LINK" "$LOG"; then echo "[ios-smoke] the system deliver
 echo "[ios-smoke] relaunch with the link as a launch argument (the app's URL entry point)"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 : >"$LOG.prev"; cp "$LOG" "$LOG.prev"
-xcrun simctl launch "$UDID" "$BUNDLE_ID" -stapelOpenUrl "$LINK" >>"$OUT/launch.txt"
+launch -stapelOpenUrl "$LINK"
 wait_for "stapel.link $LINK opened" 60
 sleep 2
 xcrun simctl io "$UDID" screenshot "$OUT/deep-link.png" >/dev/null

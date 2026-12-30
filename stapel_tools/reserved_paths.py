@@ -238,10 +238,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    rendered = json.dumps({"reservedPathPrefixes": regenerate(existing)}, indent=2) + "\n"
+    regenerated = regenerate(existing)
 
     if args.check:
-        if path.read_text() != rendered:
+        # A set of prefixes: releases have written them in different orders.
+        if sorted(map(str, existing)) != sorted(regenerated):
             print(
                 "stapel-reserved-paths: reserved-paths.json is stale — run "
                 "`stapel-reserved-paths .` (no --check) and commit the result.",
@@ -251,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         print("stapel-reserved-paths: reserved-paths.json is up to date")
         return 0
 
-    path.write_text(rendered)
+    path.write_text(json.dumps({"reservedPathPrefixes": regenerated}, indent=2) + "\n")
     print("stapel-reserved-paths: wrote reserved-paths.json")
     return 0
 

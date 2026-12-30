@@ -89,7 +89,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/attributes-react",
-          "version": "0.18.1",
+          "version": "0.19.0",
           "released": true,
           "entries": [],
           "embeds": []
@@ -662,7 +662,7 @@
       "platforms": {
         "react": {
           "package": "@stapel/listings-react",
-          "version": "0.46.2",
+          "version": "0.47.0",
           "released": true,
           "entries": [
             "listings.detail",

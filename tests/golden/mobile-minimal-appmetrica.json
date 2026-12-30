@@ -25,7 +25,7 @@
  "mobile/iosApp/iosApp/Stapel/StapelAppMetrica.swift": "467d180bb2c647fdb03d2f969c2608eb90986d3af74d6158dea424f21b66892e",
  "mobile/iosApp/iosApp/Stapel/StapelAppMetricaAnalytics.swift": "ca03e7013bda06ef67446b2a532f958ce080d96b7e0a8fdaed4138cb2d4a1d27",
  "mobile/iosApp/iosApp/iOSApp.swift": "1735934f18181ce9885528f447b813235dbce1db6d769380ff37716dd187c057",
- "mobile/scripts/ios-smoke.sh": "7788c9c8fc3f5f39d9e3767cdeaa37797fadf106626c72e8007d5c34fe067dd0",
+ "mobile/scripts/ios-smoke.sh": "bb988ca79289743f0ddf7093307cc8e334a8453d4230952a73854c0a7a9dff60",
  "mobile/scripts/mobile-check.sh": "4c7c54a11e4c4bd5160f082adcb8f41aab61ba0f596edfa116c0d65cb9ec969e",
  "mobile/settings.gradle.kts": "b7004cfbb3ab8783529678aaa8556ce9b5321e3e653828b88f81a9154d004b59",
  "mobile/shared/build.gradle.kts": "d456ec038ade08904d17f4941f3cd4bef14311a1a334350c12d8fa9b28af1178",

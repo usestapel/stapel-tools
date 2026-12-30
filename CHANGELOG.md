@@ -12,8 +12,11 @@ A minor: generated projects change (a selection with a sign-in code gets
 Nothing changes in an existing project until it is changed by hand. To give one
 the refusal of undeliverable codes, generate a project with the same selection
 and copy `config/signin_delivery.py`, the sign-in block of `prod.py` and the
-`EMAIL_PROVIDER` / `SMS_PROVIDER` lines of `.env.example`; it needs
-`stapel-notifications`. A stand that signs people in by code must then name a
+`EMAIL_PROVIDER` / `SMS_PROVIDER` lines of `.env.example`. It needs
+`stapel-notifications`: the line in the service's `requirements.txt`,
+`stapel_notifications` in `INSTALLED_APPS`,
+`path("notifications/api/", include("stapel_notifications.urls"))` in its urls,
+and `manage.py migrate`. A stand that signs people in by code must then name a
 provider in `.env`, and `COMPANY_NAME` (notifications refuses to start
 without it once it can deliver).
 
@@ -27,8 +30,14 @@ without it once it can deliver).
   wired with a message broker). The settings read `EMAIL_HOST` and its
   neighbours from the environment, which they did not before. `.env.example`
   lists the providers, and `deploy/check-env.sh` warns while one is
-  unconfigured. A magic link still answers 200: that is stapel-auth's to fix.
-- The local stack says at start that nothing is sent and what the code is.
+  unconfigured. A project with a broker is not refused anything: its generated
+  text says codes go out only while `consume_notifications` runs, which the
+  generated compose does not start. A magic link still answers 200: that is stapel-auth's to fix.
+- The local stack says at start that nothing is sent, what the code is, and
+  that staff and superusers, who are refused it, sign in to the Django admin.
+- npm pins: `@stapel/attributes-react` 0.19.0, `@stapel/listings-react` 0.47.0,
+  `@stapel/tokens-antd` 0.24.2, `@stapel/image` 0.8.0. In an existing project
+  read their own Upgrade notes before moving.
 
 ### Added
 
@@ -48,12 +57,13 @@ without it once it can deliver).
   failed `check` and `migrate` (`stapel_chat.E014`, `stapel_core.jwt.E001`,
   `stapel_search.E003`).
 - `stapel-reserved-paths --check` called a freshly generated project with a
-  socket stale.
+  socket stale. It now compares the prefixes without their order, so a file an
+  earlier release wrote stays current.
 - The front-end gate (`make frontend-gate`) also lints and builds with npm, and
   reports an unreached registry apart from a red build.
 - The generated iOS launch smoke missed the markers an app writes before the
-  log stream attaches (`stapel.push unavailable`): it reads them from a second
-  launch.
+  log stream attaches (`stapel.push unavailable`): it waits for a line of the
+  app, then reads the markers of a second launch only.
 
 ## [0.92.5] — 2026-12-30
 

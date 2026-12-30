@@ -117,3 +117,17 @@ class TestMainCli:
         proj.mkdir()
         (proj / "reserved-paths.json").write_text("{}")
         assert main([str(proj), "--check"]) == 1
+
+
+def test_check_passes_on_the_order_0_92_5_wrote(tmp_path):
+    # `stapel-reserved-paths .` of 0.92.5 put a socket path after its own
+    # module's surfaces, not after every module's.
+    prefixes = ["/admin", "/staticfiles", "/media"]
+    for mod in ("auth", "notifications", "profiles"):
+        prefixes += [f"/{mod}/{sub}" for sub in ("api", "swagger", "schema.json", "admin")]
+        if mod == "notifications":
+            prefixes.append("/ws/notifications")
+    path = tmp_path / "reserved-paths.json"
+    path.write_text(json.dumps({"reservedPathPrefixes": prefixes}, indent=2) + "\n")
+
+    assert main([str(tmp_path), "--check"]) == 0

@@ -86,7 +86,8 @@ PROD_SETTINGS_BLOCK = """
 # Mail server of EMAIL_PROVIDER=smtp.
 """ + _MAIL_FROM_ENV + """
 # A code nothing can deliver is refused (config/signin_delivery.py). With a
-# broker the notifications consumer delivers, so the broker stays in charge.
+# broker (STAPEL_BUS_BACKEND set) nothing is refused: a code waits on the
+# broker until `python manage.py consume_notifications` reads it.
 if not os.getenv("STAPEL_BUS_BACKEND"):
     STAPEL_BUS_BACKEND = "config.signin_delivery.SignInBus"
 """
@@ -108,15 +109,30 @@ DEV_CODE_NOTICE = """
 import logging  # noqa: E402
 
 logging.getLogger("stapel.signin").warning(
-    "Local stack: no sign-in code is sent; the code is %s.",
+    "Local stack: no sign-in code is sent; the code is %s. Staff and superusers "
+    "are refused it: they sign in with a password at /%sadmin/.",
     globals().get("STAPEL_AUTH", {}).get("MOCK_OTP_CODE", "0000"),
+    globals().get("URL_PREFIX", ""),
 )
 """
 
-ENV_EXAMPLE_BLOCK = """
+def env_example_block(company_name: str, *, brokered: bool = False) -> str:
+    """The sign-in lines of ``.env.example``. With a message broker the refusal
+    is not wired, so the text says what has to run instead."""
+    outcome = _BROKERED_OUTCOME if brokered else "Left unconfigured, a code request is refused."
+    return (_ENV_EXAMPLE_BLOCK.replace("{{outcome}}", outcome)
+            .replace("{{company_name}}", company_name))
+
+
+_BROKERED_OUTCOME = """This project publishes a code
+# to the message broker and answers 200: it is NOT refused when nothing can send
+# it. Codes go out only while `python manage.py consume_notifications` runs beside
+# the service, and the generated compose files do not start it."""
+
+_ENV_EXAMPLE_BLOCK = """
 # ─── Sign-in codes ──────────────────────────────────────────────────────────
 # Who delivers them on a stand: resend (RESEND_API_KEY), mailgun (MAILGUN_API_KEY,
-# MAILGUN_DOMAIN) or smtp (EMAIL_HOST*). Left unconfigured, a code request is refused.
+# MAILGUN_DOMAIN) or smtp (EMAIL_HOST*). {{outcome}}
 EMAIL_PROVIDER=unconfigured
 # SMS codes: twilio (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER)
 # or gatewayapi (GATEWAYAPI_TOKEN, GATEWAYAPI_SENDER).

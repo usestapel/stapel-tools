@@ -148,7 +148,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # L0 — no client, no provider, no runtime. See the dict docstring.
     "attributes": ReactBinding(
         package="@stapel/attributes-react",
-        version="0.18.1",
+        version="0.19.0",
         register_i18n="registerAttributesI18n",
     ),
     # One entry, hanging from the container-owned `account.root`: the
@@ -330,7 +330,7 @@ REACT_BINDINGS: dict[str, ReactBinding] = {
     # cannot each carry "Post a listing".
     "listings": ReactBinding(
         package="@stapel/listings-react",
-        version="0.46.2",
+        version="0.47.0",
         provider="ListingsProvider",
         create_runtime="createListingsRuntime",
         register_i18n="registerListingsI18n",
